@@ -1,0 +1,11 @@
+{# Pagination réutilisable ; conserver recherche et filtres lors du changement de page. #}
+{% import 'shared/icons.html.twig' as ui %}
+<footer class="pagination">
+    <span>{{ total }} élément{{ total > 1 ? 's' : '' }} au total</span>
+    <div>
+    {% if page > 1 %}<a class="page-button" aria-label="Page précédente" href="{{ path(app.request.attributes.get('_route'), app.request.attributes.get('_route_params')|merge(app.request.query.all)|merge({page:page-1})) }}">‹</a>{% else %}<span class="page-button disabled" aria-hidden="true">‹</span>{% endif %}
+    {% for number in max(1,page-2)..min(pages,page+2) %}<a class="page-button {{ number == page ? 'selected' : '' }}" {{ number == page ? 'aria-current="page"' : '' }} href="{{ path(app.request.attributes.get('_route'), app.request.attributes.get('_route_params')|merge(app.request.query.all)|merge({page:number})) }}">{{ number }}</a>{% endfor %}
+    {% if page < pages %}<a class="page-button" aria-label="Page suivante" href="{{ path(app.request.attributes.get('_route'), app.request.attributes.get('_route_params')|merge(app.request.query.all)|merge({page:page+1})) }}">›</a>{% else %}<span class="page-button disabled" aria-hidden="true">›</span>{% endif %}
+    </div>
+</footer>
+

@@ -1,0 +1,59 @@
+{# Maquette 03 bis : fiche produit en consultation. On y arrive par « Voir » ; « Modifier » ouvre la fiche d’édition. #}
+{% extends 'base.html.twig' %}
+{% import 'shared/icons.html.twig' as ui %}
+{% block title %}Produit {{ item.reference }} · Web Price List{% endblock %}
+{% block body %}
+<header class="page-heading">
+<div><h1>Produit {{ item.reference }}</h1><p>{{ item.designation }} · {{ item.client }}</p></div>
+<div class="actions">
+<a class="button secondary" href="{{ path('products') }}">{{ ui.icon('arrow') }}Produits</a>
+<a class="button" href="{{ path('products_edit', {id: item.id}) }}">{{ ui.icon('edit') }}Modifier</a>
+</div>
+</header>
+<div class="two-columns client-layout">
+<section class="card">
+<h2>Informations</h2>
+<dl class="details">
+<div><dt>Référence</dt><dd>{{ item.reference }}</dd></div>
+<div><dt>Client</dt><dd><a href="{{ path('clients_edit', {id: item.client.id}) }}">{{ item.client }}</a></dd></div>
+<div><dt>Désignation</dt><dd>{{ item.designation }}</dd></div>
+<div><dt>Type produit</dt><dd>{{ item.typeProduit.value }}</dd></div>
+<div><dt>Type business</dt><dd>{{ item.typeBusiness.value }}</dd></div>
+<div><dt>Tolérance ± (%)</dt><dd>{{ field_value(item, 'tolerancePlusMoins') }}</dd></div>
+<div><dt>Amalgamable</dt><dd><span class="badge {{ item.amalgamable ? 'active' : 'past' }}">{{ item.amalgamable ? 'Oui' : 'Non' }}</span></dd></div>
+</dl>
+</section>
+<section class="card">
+<h2>Amalgamé avec ({{ amalgames|length }})</h2>
+{% if not item.amalgamable %}
+<p class="empty">Ce produit n’est pas amalgamable.</p>
+{% else %}
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Référence</th>
+<th>Désignation</th>
+<th>Type produit</th>
+</tr>
+</thead>
+<tbody>
+{% for other in amalgames %}
+<tr>
+<td>{{ other.reference }}</td>
+<td>{{ other.designation }}</td>
+<td>{{ other.typeProduit.value }}</td>
+</tr>
+{% else %}
+<tr>
+<td colspan="3" class="empty">Aucun produit amalgamé.</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+<p class="context">{{ amalgames|length }} produit(s) amalgamé(s), tous de {{ item.client }}</p>
+{% endif %}
+</section>
+</div>
+{% endblock %}

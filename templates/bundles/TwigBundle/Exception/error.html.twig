@@ -1,0 +1,41 @@
+{# Surcharge officielle du rendu Twig des erreurs : messages publics sans contenu de l’exception. #}
+{% set messages = {
+    400: ['Demande invalide', 'La demande ne peut pas être traitée. Vérifiez les informations saisies et réessayez.'],
+    401: ['Connexion nécessaire', 'Connectez-vous avec votre compte Microsoft professionnel pour continuer.'],
+    403: ['Accès non autorisé', 'Votre compte ne dispose pas des droits nécessaires. Contactez votre administrateur si vous avez besoin de cet accès.'],
+    404: ['Page introuvable', 'Cette page n’existe pas ou n’est plus disponible. Vérifiez l’adresse ou revenez à l’accueil.'],
+    405: ['Action indisponible', 'Cette action ne peut pas être effectuée depuis cette page. Revenez à l’accueil pour continuer.'],
+    410: ['Page indisponible', 'Cette page a été supprimée et n’est plus accessible.'],
+    422: ['Informations à vérifier', 'Certaines informations ne permettent pas de traiter la demande. Vérifiez votre saisie et réessayez.'],
+    429: ['Un peu de patience', 'Trop de demandes ont été envoyées. Patientez quelques instants avant de réessayer.'],
+    500: ['Une erreur est survenue', 'Nous n’avons pas pu traiter votre demande. Réessayez plus tard ou contactez votre administrateur si le problème persiste.'],
+    502: ['Service momentanément indisponible', 'Un service nécessaire ne répond pas correctement. Réessayez dans quelques instants.'],
+    503: ['Service momentanément indisponible', 'L’application est temporairement indisponible. Merci de réessayer un peu plus tard.'],
+    504: ['Le service met trop de temps à répondre', 'Votre demande n’a pas pu aboutir à temps. Réessayez dans quelques instants.']
+} %}
+{% set message = messages[status_code]|default(status_code >= 500 ? messages[500] : ['Impossible de poursuivre', 'La demande n’a pas pu aboutir. Revenez à l’accueil pour continuer.']) %}
+<!DOCTYPE html>
+<html lang="fr">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>{{ message[0] }} — Web Price List</title>
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+        <link rel="icon" href="/favicon.ico" sizes="any">
+        <link rel="stylesheet" href="{{ asset('styles/app.css') }}">
+    </head>
+    <body class="error-page">
+        <main class="error-card" aria-labelledby="error-title">
+            <a class="login-brand" href="{{ path('home') }}" aria-label="Web Price List — Accueil">
+                <svg class="brand-leaves" viewBox="0 0 40 40" aria-hidden="true"><path fill="#00c6df" d="M18 34C3 33 1 18 6 6c13 3 20 12 12 28ZM22 35C19 18 25 6 36 5c5 16-1 29-14 30Z"/><path d="m12 17 8 19 9-20" fill="none" stroke="#12324e" stroke-width="2"/></svg>
+                <span>Web Price List</span>
+            </a>
+            <div class="error-code" aria-label="Erreur {{ status_code }}">{{ status_code }}</div>
+            <h1 id="error-title">{{ message[0] }}</h1>
+            <p class="error-description">{{ message[1] }}</p>
+            <div class="error-actions">
+                <a class="button" href="{{ path('home') }}">Revenir à l’accueil</a>
+            </div>
+        </main>
+    </body>
+</html>

@@ -1,0 +1,80 @@
+{# Détail métier avec présentation adaptée au kind fourni par Catalog. #}
+{% extends 'base.html.twig' %}
+{% import 'shared/icons.html.twig' as ui %}
+{% block title %}{{ heading }} · Web Price List{% endblock %}
+{% block body %}
+<a class="back" href="{{ path(kind) }}">← {{ title }}</a>
+<header class="page-heading">
+<div><h1>{{ kind == 'clients' ? 'Fiche client' : (kind == 'products' ? 'Produit ' ~ item.reference : heading) }}</h1><p>{{ kind == 'clients' ? item.nomClient : (kind == 'products' ? item.designation : '') }}</p></div>
+<div class="actions">
+<a class="button" href="{{ path(kind ~ '_edit',{id:item.id}) }}">{{ ui.icon('edit') }}Modifier</a>
+{% if kind == 'products' %}
+<form method="post" action="{{ path('products_delete', {id:item.id}) }}">
+<input type="hidden" name="_token" value="{{ csrf_token('delete_products_' ~ item.id) }}">
+<button class="button danger" type="submit">{{ ui.icon('trash') }}Supprimer</button>
+</form>
+{% endif %}
+</div>
+</header>
+{% if kind == 'products' %}
+<nav class="tabs">
+<a class="selected" href="{{ path('products_show',{id:item.id}) }}">Informations</a>
+<a href="{{ path('products_amalgames',{id:item.id}) }}">Amalgames</a>
+</nav>
+{% endif %}
+<div class="{{ kind == 'clients' ? 'two-columns' : '' }}">
+<section class="card">
+<h2>{{ kind == 'clients' ? 'Informations du client' : 'Informations' }}</h2>
+<dl class="details">
+{% if kind == 'configurations' %}{% set columns = {'produit':'Produit','typeOf':'Type d’OF','pallierProduction':'Pallier de production','pallierProduction.siteProduction':'Site de production','pallierProduction.quantiteConditionnee':'Quantité conditionnée','pallierProduction.uniteConditionnement':'Unité de conditionnement','pallierProduction.volumeFabrique':'Volume fabriqué','pallierProduction.uniteFabrication':'Unité de fabrication','pallierProduction.pourcentageDePertes':'Pourcentage de pertes (%)'} %}{% endif %}
+{% for field, label in columns %}
+<div>
+<dt>{{ label }}</dt>
+<dd>{% if field == 'amalgamable' %}{{ item.amalgamable ? 'Oui' : 'Non' }}{% else %}{{ field_value(item,field) }}{% endif %}</dd>
+</div>
+{% endfor %}{% if kind == 'products' %}
+<div>
+<dt>Tolérance ± (%)</dt>
+<dd>{{ field_value(item, 'tolerancePlusMoins') }}</dd>
+</div>
+{% endif %}
+</dl>
+</section>
+{% if kind == 'clients' %}
+<section class="card">
+<h2>Produits associés ({{ products|length }})</h2>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Référence</th>
+<th>Désignation</th>
+<th>Type produit</th>
+<th>Type business</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody>
+{% for product in products %}
+<tr>
+<td>{{ product.reference }}</td>
+<td>{{ product.designation }}</td>
+<td>{{ product.typeProduit.value }}</td>
+<td>{{ product.typeBusiness.value }}</td>
+<td>
+<a class="button small secondary" href="{{ path('products_show',{id:product.id}) }}">{{ ui.icon('eye') }}Voir</a>
+</td>
+</tr>
+{% else %}
+<tr>
+<td colspan="5" class="empty">Aucun produit associé.</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</section>
+{% endif %}
+</div>
+{% endblock %}
+

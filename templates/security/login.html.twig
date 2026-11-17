@@ -1,0 +1,38 @@
+{# Page publique autonome, sans navigation métier ; la connexion est déléguée à Microsoft. #}
+<!DOCTYPE html>
+<html lang="fr">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Connexion — Web Price List</title>
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+        <link rel="icon" href="/favicon.ico" sizes="any">
+        <link rel="stylesheet" href="{{ asset('styles/app.css') }}">
+    </head>
+    <body class="login-page">
+        <main class="login-card">
+            <a class="login-brand" href="{{ path('app_login') }}" aria-label="Web Price List">
+                <svg class="brand-leaves" viewBox="0 0 40 40" aria-hidden="true"><path fill="#00c6df" d="M18 34C3 33 1 18 6 6c13 3 20 12 12 28ZM22 35C19 18 25 6 36 5c5 16-1 29-14 30Z"/><path d="m12 17 8 19 9-20" fill="none" stroke="#12324e" stroke-width="2"/></svg>
+                <span>Web Price List</span>
+            </a>
+            <div class="login-form">
+                <p>Connectez-vous avec votre compte Microsoft professionnel. L’accès est réservé au groupe autorisé par votre organisation.</p>
+                {% for message in app.flashes('error') %}
+                    <p class="login-error" role="alert">{{ message }}</p>
+                {% endfor %}
+                {% if configuration_error|default(false) %}
+                    <p class="login-error" role="alert">La connexion Microsoft est indisponible. Contactez votre administrateur pour vérifier la configuration Entra ID.</p>
+                {% endif %}
+                <a class="button login-submit microsoft-signin" href="{{ path('app_entra_login') }}">
+                    <svg class="microsoft-logo" viewBox="0 0 21 21" aria-hidden="true" focusable="false">
+                        <path fill="#f25022" d="M0 0h10v10H0z"/>
+                        <path fill="#7fba00" d="M11 0h10v10H11z"/>
+                        <path fill="#00a4ef" d="M0 11h10v10H0z"/>
+                        <path fill="#ffb900" d="M11 11h10v10H11z"/>
+                    </svg>
+                    <span>Se connecter avec Microsoft</span>
+                </a>
+            </div>
+        </main>
+    </body>
+</html>

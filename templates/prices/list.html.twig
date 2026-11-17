@@ -1,0 +1,72 @@
+{# Une ligne par combinaison ; current et next sont résolus indépendamment du représentant price. #}
+{% extends 'base.html.twig' %}
+{% import 'shared/icons.html.twig' as ui %}
+{% block title %}Tarifs · Web Price List{% endblock %}
+{% block body %}
+<header class="page-heading">
+<div>
+<h1>Tarifs</h1>
+<p>Tarifs actuels et futurs</p>
+</div>
+<a class="button" href="{{ path('prices_new') }}">{{ ui.icon('plus') }}Nouveau tarif</a>
+</header>
+<section class="card">
+<form method="get" class="filters" role="search">
+<label class="search-field"><span class="sr-only">Recherche</span>{{ ui.icon('search') }}<input name="q" type="search" value="{{ app.request.query.get('q') }}" placeholder="Référence ou désignation">
+</label>
+<details class="filter-controls"><summary>{{ ui.icon('filter') }}Filtres</summary><div class="filter-fields"><label>Tarifs<select name="status">
+<option value="">Tous</option>
+<option value="active" {{ app.request.query.get('status') == 'active' ? 'selected' : '' }}>Avec tarif actif</option>
+<option value="future" {{ app.request.query.get('status') == 'future' ? 'selected' : '' }}>Avec tarif à venir</option>
+</select>
+</label>
+</div></details><button class="button secondary">{{ ui.icon('search') }}Rechercher</button>
+<a class="button secondary" href="{{ path('prices') }}">Réinitialiser</a>
+</form>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Référence</th>
+<th>Désignation</th>
+<th>Type d’OF</th>
+<th>Type de vente</th>
+<th>Tarif actuel</th>
+<th>Depuis</th>
+<th>Prochain tarif</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody>
+{% for row in items %}{% set price = row.price %}{% set config = price.configurationProduction %}
+<tr>
+<td>{{ config.produit.reference }}</td>
+<td>{{ config.produit.designation }}<small class="context">{{ config.pallierProduction }}</small>
+</td>
+<td>{{ config.typeOf }}</td>
+<td>{{ price.typeVenteProduit }}</td>
+<td class="amount">{{ row.current ? row.current.tarifUnitaire|price_amount ~ ' €' : '—' }}</td>
+<td>{{ row.current ? row.current.dateDebutValidite|date('d/m/Y') : '—' }}</td>
+<td>{{ row.next ? row.next.tarifUnitaire|price_amount ~ ' €' : '—' }}{% if row.next %}
+<small class="context">{{ row.next.dateDebutValidite|date('d/m/Y') }}</small>
+{% endif %}
+</td>
+<td>
+<div class="price-actions">
+<a class="button small secondary" href="{{ path('prices_history',{id:price.id}) }}">{{ ui.icon('eye') }}Voir l’historique</a>
+<a class="button small" href="{{ path('prices_new',{combination:price.id}) }}">Nouveau tarif</a>
+</div>
+</td>
+</tr>
+{% else %}
+<tr>
+<td colspan="8" class="empty">Aucun tarif.</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% include 'shared/pagination.html.twig' %}
+</section>
+{% endblock %}
+

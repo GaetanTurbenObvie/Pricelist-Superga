@@ -1,0 +1,51 @@
+# Les changements du modèle doivent être livrés par migrations ; ne pas mettre à jour le schéma directement.
+doctrine:
+    dbal:
+        url: '%env(resolve:DATABASE_URL)%'
+
+        # Version minimale de PostgreSQL prise en charge : valable aussi pour les versions plus récentes.
+        # Fixée ici pour que DATABASE_URL n’ait pas à préciser serverVersion (un serverVersion dans l’URL reste prioritaire).
+        server_version: '16'
+
+        profiling_collect_backtrace: '%kernel.debug%'
+    orm:
+        validate_xml_mapping: true
+        naming_strategy: doctrine.orm.naming_strategy.underscore
+        identity_generation_preferences:
+            Doctrine\DBAL\Platforms\PostgreSQLPlatform: identity
+        auto_mapping: true
+        mappings:
+            App:
+                type: attribute
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Entity'
+                prefix: 'App\Entity'
+                alias: App
+        # Recherche insensible aux accents et à la casse (voir App\Doctrine\SansAccent).
+        dql:
+            string_functions:
+                SANS_ACCENT: App\Doctrine\SansAccent
+
+when@test:
+    doctrine:
+        dbal:
+            # "TEST_TOKEN" is typically set by ParaTest
+            dbname_suffix: '_test%env(default::TEST_TOKEN)%'
+
+when@prod:
+    doctrine:
+        orm:
+            query_cache_driver:
+                type: pool
+                pool: doctrine.system_cache_pool
+            result_cache_driver:
+                type: pool
+                pool: doctrine.result_cache_pool
+
+    framework:
+        cache:
+            pools:
+                doctrine.result_cache_pool:
+                    adapter: cache.app
+                doctrine.system_cache_pool:
+                    adapter: cache.system

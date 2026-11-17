@@ -1,0 +1,78 @@
+{# Onglet « Amalgames » : cases à cocher parmi les produits du même client ; Symfony Form gère la protection CSRF. #}
+{% extends 'base.html.twig' %}
+{% import 'shared/icons.html.twig' as ui %}
+{% block title %}Amalgames · Web Price List{% endblock %}
+{% block body %}
+<a class="back" href="{{ path('products_show',{id:product.id}) }}">← Fiche produit</a>
+<header class="page-heading">
+<div><h1>Amalgames</h1><p>Produit {{ product }} · {{ product.client }}</p></div>
+<button class="button" type="submit" form="amalgame-form">{{ ui.icon('save') }}Enregistrer</button>
+</header>
+<nav class="tabs">
+<a href="{{ path('products_edit',{id:product.id}) }}">Informations</a>
+<a class="selected" href="{{ path('products_amalgames',{id:product.id}) }}">Amalgames</a>
+</nav>
+<section class="card">
+{% if not product.amalgamable %}
+<p class="lead">Ce produit n’est pas amalgamable pour l’instant : cochez au moins un produit puis enregistrez pour le rendre amalgamable.</p>
+{% endif %}
+{{ form_start(form, {attr:{id:'amalgame-form'}}) }}
+{{ form_errors(form) }}
+{# Renseigné par la confirmation ci-dessous lorsque tout est décoché. #}
+<input type="hidden" name="disable_amalgamable" value="0">
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Amalgamé</th>
+<th>Référence</th>
+<th>Désignation</th>
+<th>Type produit</th>
+</tr>
+</thead>
+<tbody>
+{% for choice in form.produits %}{% set other = form.produits.vars.choices[choice.vars.name].data %}
+<tr>
+<td class="check-cell">{{ form_widget(choice) }}</td>
+<td><a href="{{ path('products_show',{id:other.id}) }}">{{ other.reference }}</a></td>
+<td>{{ other.designation }}</td>
+<td>{{ other.typeProduit.value }}</td>
+</tr>
+{% else %}
+<tr>
+<td colspan="4" class="empty">Aucun autre produit pour ce client.</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+<p class="context">{{ form.produits.vars.value|length }} produit(s) amalgamé(s) sur {{ form.produits|length }}</p>
+{{ form_end(form) }}
+{% if product.amalgamable %}
+<dialog class="modal" id="confirm-clear" aria-labelledby="confirm-clear-title">
+<h2 id="confirm-clear-title">Retirer tous les amalgames ?</h2>
+<p>Aucun produit n’est coché. <strong>{{ product.reference }}</strong> repassera à «&nbsp;Amalgamable&nbsp;: Non&nbsp;» et ses amalgames seront retirés, y compris sur les fiches des autres produits.</p>
+<div class="modal-actions">
+<button type="button" class="button secondary" data-modal-cancel>Annuler</button>
+<button type="button" class="button danger" data-modal-confirm>{{ ui.icon('trash') }}Retirer les amalgames</button>
+</div>
+</dialog>
+<script>
+// Tout décocher : demander confirmation dans une boîte de dialogue avant de repasser le produit à « Non ».
+(function (form, dialog) {
+    form.addEventListener('submit', function (event) {
+        if (form.querySelector('input[type=checkbox]:checked') || form.querySelector('input[name=disable_amalgamable]').value === '1') { return; }
+        event.preventDefault();
+        dialog.showModal();
+    });
+    dialog.querySelector('[data-modal-cancel]').addEventListener('click', function () { dialog.close(); });
+    dialog.querySelector('[data-modal-confirm]').addEventListener('click', function () {
+        form.querySelector('input[name=disable_amalgamable]').value = '1';
+        dialog.close();
+        form.requestSubmit();
+    });
+})(document.getElementById('amalgame-form'), document.getElementById('confirm-clear'));
+</script>
+{% endif %}
+</section>
+{% endblock %}

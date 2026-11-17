@@ -1,0 +1,18 @@
+# gc_maxlifetime concerne le stockage ; AuthenticationTimeoutSubscriber impose le délai métier.
+# see https://symfony.com/doc/current/reference/configuration/framework.html
+framework:
+    default_locale: fr
+    secret: '%env(APP_SECRET)%'
+
+    session:
+        cookie_lifetime: 0
+        gc_maxlifetime: 600
+
+    #esi: true
+    #fragments: true
+
+when@test:
+    framework:
+        test: true
+        session:
+            storage_factory_id: session.storage.factory.mock_file

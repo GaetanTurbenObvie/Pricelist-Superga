@@ -1,0 +1,243 @@
+{# Formulaire partagé de création/modification ; Symfony Form gère validation et protection CSRF. #}
+{% extends 'base.html.twig' %}
+{% import 'shared/icons.html.twig' as ui %}
+{% block title %}{{ heading }} · Web Price List{% endblock %}
+{% block body %}
+<header class="page-heading">
+    <div><h1>{{ heading }}</h1>{% if kind == 'products' and item.id %}<p>{{ item.designation }}</p>{% elseif kind == 'configurations' and item.id %}<p>{{ item.produit }} — {{ item.typeOf }} — {{ item.pallierProduction }}</p>{% elseif kind == 'clients' and item.id %}<p>{{ item.nomClient }}</p>{% endif %}</div>
+    <div class="actions"><a class="button secondary" href="{{ reference ? path('reference_list',{kind:kind}) : (kind == 'products' and item.id ? path('products_show',{id:item.id}) : path(kind)) }}">{{ ui.icon('arrow') }}{{ reference ? 'Référentiels' : (kind == 'products' and item.id ? 'Fiche produit' : title) }}</a><button class="button" type="submit" form="editor-form">{{ ui.icon('save') }}Enregistrer</button></div>
+</header>
+{% if kind == 'products' %}<nav class="tabs"><a class="selected" href="{{ item.id ? path('products_edit',{id:item.id}) : path('products_new') }}">Informations</a>{% if item.id %}<a href="{{ path('products_amalgames',{id:item.id}) }}" data-save-before="amalgames">Amalgames</a>{% else %}{# Nouveau produit : le clic enregistre le produit puis ouvre l’onglet des amalgames. #}<a href="#" data-save-before="amalgames" title="Enregistre le produit puis ouvre ses amalgames">Amalgames</a>{% endif %}</nav>{% endif %}
+<div class="{{ kind == 'clients' ? 'client-layout' : '' }}{{ kind == 'clients' and item.id ? ' two-columns' : '' }}">
+<section class="card form-card">
+{% if kind == 'clients' %}<h2>Informations du client</h2>{% endif %}
+{{ form_start(form, {attr:{id:'editor-form'}}) }}
+{{ form_errors(form) }}
+<div class="form-grid {{ kind == 'clients' ? 'single-column' : '' }}">
+{% set order = kind == 'products' ? ['reference','client','designation','typeProduit','typeBusiness','tolerancePlusMoins','amalgamable'] : (kind == 'configurations' ? ['produit','typeOf','pallierProduction'] : []) %}
+{% if order %}{% for field in order %}{{ form_row(attribute(form,field)) }}{% endfor %}{% if kind == 'products' %}<p class="context field-hint">Sur Oui, les produits avec lesquels ce produit peut être amalgamé se cochent dans l’onglet « Amalgames ».</p>{% endif %}{% else %}{% for field in form %}{% if field.vars.name != '_token' %}{{ form_row(field) }}{% endif %}{% endfor %}{% endif %}
+</div>
+{{ form_end(form) }}
+{# Édition seulement : les caractéristiques du pallier s’affichent sur une configuration existante. #}
+{% if kind == 'configurations' and item.id %}
+<div class="pallier-info" id="pallier-info" data-palliers="{{ palliers|json_encode }}" hidden>
+<p class="pallier-info-title">Caractéristiques du pallier, en lecture</p>
+<dl class="pallier-info-grid">
+<div><dt>Site de production</dt><dd data-key="site"></dd></div>
+<div><dt>Quantité conditionnée</dt><dd data-key="quantite"></dd></div>
+<div><dt>Volume fabriqué</dt><dd data-key="volume"></dd></div>
+<div><dt>Pourcentage de pertes</dt><dd data-key="pertes"></dd></div>
+</dl>
+</div>
+<script>
+// Affiche les caractéristiques du pallier choisi (site, quantités, pertes) : elles se lisent sur le pallier, sans ressaisie.
+(function (box, select) {
+    if (!box || !select) { return; }
+    const palliers = JSON.parse(box.dataset.palliers || '{}');
+    function show() {
+        const p = palliers[select.value];
+        box.hidden = !p;
+        if (p) { box.querySelectorAll('[data-key]').forEach(function (dd) { dd.textContent = p[dd.dataset.key]; }); }
+    }
+    select.addEventListener('change', show);
+    show();
+})(document.getElementById('pallier-info'), document.getElementById('configuration_production_pallierProduction'));
+</script>
+{% endif %}
+{% if kind == 'configurations' %}
+<script>
+function sansAccent(text) { return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); } // « etiquetage » trouve « Étiquetage »
+// Listes déroulantes enrichies de la configuration :
+// - Produit : on tape pour filtrer (référence, désignation ou client), produits groupés par client ;
+// - Type d’OF : la description du référentiel s’affiche sous chaque type (et en info-bulle au survol).
+function combo(select, settings) {
+    if (!select) { return; }
+    const box = document.createElement('div'); box.className = 'combo';
+    const input = document.createElement('input');
+    input.type = 'text'; input.className = 'combo-input'; input.autocomplete = 'off';
+    input.placeholder = settings.placeholder; input.readOnly = !settings.searchable;
+    input.setAttribute('role', 'combobox'); input.setAttribute('aria-expanded', 'false');
+    const list = document.createElement('div'); list.className = 'combo-list'; list.setAttribute('role', 'listbox'); list.hidden = true;
+    const hint = document.createElement('p'); hint.className = 'combo-hint';
+    select.parentNode.insertBefore(box, select); box.append(input, list, select);
+    if (settings.hint) { box.after(hint); }
+    // La liste native est masquée : la validation « obligatoire » reste faite côté serveur.
+    select.classList.add('combo-native'); select.tabIndex = -1; select.required = false;
+    const label = function (option) { return option.textContent.trim(); };
+    const current = function () { return select.value ? select.selectedOptions[0] : null; };
+    function sync() {
+        input.value = current() ? label(current()) : '';
+        hint.textContent = current() ? (current().dataset.description || '') : '';
+    }
+    function item(option) {
+        const row = document.createElement('div');
+        row.className = 'combo-item' + (option.value === select.value ? ' selected' : ''); row.setAttribute('role', 'option');
+        row.dataset.value = option.value;
+        const name = document.createElement('span'); name.textContent = label(option); row.appendChild(name);
+        if (option.dataset.description) {
+            row.title = option.dataset.description;
+            const small = document.createElement('small'); small.textContent = option.dataset.description; row.appendChild(small);
+        }
+        row.addEventListener('mousedown', function (event) { event.preventDefault(); choose(option); });
+        return row;
+    }
+    function render(text) {
+        list.replaceChildren();
+        const needle = settings.searchable ? sansAccent(text) : '';
+        let found = 0;
+        const groups = select.querySelectorAll('optgroup').length ? Array.from(select.querySelectorAll('optgroup')) : [null];
+        groups.forEach(function (group) {
+            const options = Array.from((group || select).querySelectorAll('option')).filter(function (o) {
+                return o.value !== '' && (needle === '' || sansAccent(label(o) + ' ' + (group ? group.label : '')).includes(needle));
+            });
+            if (!options.length) { return; }
+            if (group) { const title = document.createElement('div'); title.className = 'combo-group'; title.textContent = group.label; list.appendChild(title); }
+            options.forEach(function (o) { const row = item(o); if (group) { row.classList.add('in-group'); } list.appendChild(row); found++; });
+        });
+        if (!found) { const none = document.createElement('div'); none.className = 'combo-empty'; none.textContent = settings.empty; list.appendChild(none); }
+    }
+    function open() { render(input.readOnly || (current() && input.value === label(current())) ? '' : input.value); list.hidden = false; input.setAttribute('aria-expanded', 'true'); }
+    function close() { list.hidden = true; input.setAttribute('aria-expanded', 'false'); sync(); }
+    function choose(option) { select.value = option.value; select.dispatchEvent(new Event('change', {bubbles: true})); close(); input.blur(); }
+    input.addEventListener('focus', open);
+    input.addEventListener('click', open);
+    input.addEventListener('input', function () { render(input.value); list.hidden = false; });
+    input.addEventListener('blur', close);
+    input.addEventListener('keydown', function (event) {
+        if ('Escape' === event.key) { input.blur(); }
+        if ('Enter' === event.key) {
+            event.preventDefault();
+            const first = list.querySelector('.combo-item');
+            if (first) { choose(select.querySelector('option[value="' + first.dataset.value + '"]')); }
+        }
+    });
+    sync();
+}
+combo(document.getElementById('configuration_production_produit'), {searchable: true, placeholder: 'Rechercher un produit (référence, désignation ou client)…', empty: 'Aucun produit trouvé.'});
+combo(document.getElementById('configuration_production_typeOf'), {searchable: false, hint: true, placeholder: 'Choisir…', empty: 'Aucun type d’OF : ajoutez-en dans les référentiels.'});
+</script>
+{% endif %}
+{% if kind == 'products' %}
+<script>
+// Onglet « Amalgames » : si la fiche a été modifiée (ex. Amalgamable passé à Oui), l’enregistrer d’abord puis ouvrir l’onglet.
+(function (form) {
+    // Nouveau produit : toujours enregistrer avant d’ouvrir les amalgames.
+    let dirty = {{ item.id ? 'false' : 'true' }};
+    form.addEventListener('input', function () { dirty = true; });
+    form.addEventListener('change', function () { dirty = true; });
+    document.querySelector('[data-save-before="amalgames"]').addEventListener('click', function (event) {
+        if (!dirty) { return; }
+        event.preventDefault();
+        const next = document.createElement('input');
+        next.type = 'hidden'; next.name = '_next'; next.value = 'amalgames';
+        form.appendChild(next);
+        form.requestSubmit();
+    });
+})(document.getElementById('editor-form'));
+</script>
+{% endif %}
+</section>
+{% if kind == 'clients' and item.id %}
+<section class="card" id="client-products">
+<h2>Produits associés ({{ products|length }})</h2>
+{% if products %}
+{# Maquette 11 : recherche et bouton « Filtres » (type produit, type business), appliqués sur place. #}
+<div class="filters" role="search" id="client-products-filters">
+<label class="search-field"><span class="sr-only">Rechercher un produit du client</span>{{ ui.icon('search') }}<input type="search" placeholder="Rechercher par référence ou désignation…" autocomplete="off" data-filter="text"></label>
+<button type="button" class="filter-toggle" aria-expanded="false" aria-controls="client-products-fields">{{ ui.icon('filter') }}Filtres<span class="filter-count" hidden></span></button>
+<div class="filter-fields" id="client-products-fields" hidden>
+<label>Type produit<select data-filter="typeProduit"><option value="">Tous</option>{% for type in productTypes %}<option value="{{ type.value }}">{{ type.value }}</option>{% endfor %}</select></label>
+<label>Type business<select data-filter="typeBusiness"><option value="">Tous</option>{% for type in businessTypes %}<option value="{{ type.value }}">{{ type.value }}</option>{% endfor %}</select></label>
+</div>
+</div>
+{% endif %}
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Référence</th>
+<th>Désignation</th>
+<th>Type produit</th>
+<th>Type business</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody>
+{% for product in products %}
+<tr data-type-produit="{{ product.typeProduit.value }}" data-type-business="{{ product.typeBusiness.value }}">
+<td>{{ product.reference }}</td>
+<td>{{ product.designation }}</td>
+<td>{{ product.typeProduit.value }}</td>
+<td>{{ product.typeBusiness.value }}</td>
+<td><a class="button small secondary" href="{{ path('products_show', {id: product.id}) }}">{{ ui.icon('eye') }}Voir</a></td>
+</tr>
+{% else %}
+<tr>
+<td colspan="5" class="empty">Aucun produit associé.</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+<footer class="pagination" id="client-products-pager"><span id="client-products-count">{{ products|length }} produit(s) associé(s) au total</span><div><span class="page-button disabled" aria-hidden="true">‹</span><span class="page-button selected" aria-current="page">1</span><span class="page-button disabled" aria-hidden="true">›</span></div></footer>
+{% if products %}
+<script>
+function sansAccent(text) { return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); } // « etiquetage » trouve « Étiquetage »
+// Recherche et filtres des produits du client, sans rechargement (tous ses produits sont déjà affichés).
+(function (bar) {
+    const rows = document.querySelectorAll('#client-products tbody tr[data-type-produit]');
+    const toggle = bar.querySelector('.filter-toggle'), panel = document.getElementById('client-products-fields');
+    const count = toggle.querySelector('.filter-count'), total = document.getElementById('client-products-count');
+    const buttons = document.querySelector('#client-products-pager > div'), size = 10;
+    let page = 1;
+    // Pagination sur place : 10 produits par page, recalculée après chaque recherche ou filtre.
+    function button(label, target, state) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'page-button' + (state ? ' ' + state : ''); b.textContent = label;
+        if ('disabled' === state) { b.disabled = true; } else if ('selected' === state) { b.setAttribute('aria-current', 'page'); }
+        else { b.addEventListener('click', function () { page = target; apply(true); }); }
+        return b;
+    }
+    function apply(keepPage) {
+        if (true !== keepPage) { page = 1; }
+        const text = sansAccent(bar.querySelector('[data-filter="text"]').value);
+        const typeProduit = bar.querySelector('[data-filter="typeProduit"]').value, typeBusiness = bar.querySelector('[data-filter="typeBusiness"]').value;
+        let shown = 0;
+        rows.forEach(function (row) {
+            const ok = (text === '' || sansAccent(row.textContent).includes(text))
+                && (typeProduit === '' || row.dataset.typeProduit === typeProduit)
+                && (typeBusiness === '' || row.dataset.typeBusiness === typeBusiness);
+            row.dataset.match = ok ? '1' : '';
+            if (ok) { shown++; }
+        });
+        const pages = Math.max(1, Math.ceil(shown / size));
+        page = Math.min(page, pages);
+        let index = 0;
+        rows.forEach(function (row) {
+            const visible = row.dataset.match === '1' && Math.floor(index / size) + 1 === page;
+            if (row.dataset.match === '1') { index++; }
+            row.hidden = !visible;
+        });
+        buttons.replaceChildren(button('‹', page - 1, page === 1 ? 'disabled' : ''));
+        for (let n = 1; n <= pages; n++) { buttons.appendChild(button(String(n), n, n === page ? 'selected' : '')); }
+        buttons.appendChild(button('›', page + 1, page === pages ? 'disabled' : ''));
+        const active = (typeProduit !== '') + (typeBusiness !== '');
+        count.hidden = active === 0; count.textContent = active;
+        total.textContent = shown === rows.length ? rows.length + ' produit(s) associé(s) au total' : shown + ' produit(s) sur ' + rows.length;
+    }
+    bar.addEventListener('input', function () { apply(); });
+    bar.addEventListener('change', function () { apply(); });
+    apply();
+    toggle.addEventListener('click', function () {
+        const open = toggle.getAttribute('aria-expanded') !== 'true';
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        panel.hidden = !open;
+    });
+})(document.getElementById('client-products-filters'));
+</script>
+{% endif %}
+</section>
+{% endif %}
+</div>
+{% endblock %}
+

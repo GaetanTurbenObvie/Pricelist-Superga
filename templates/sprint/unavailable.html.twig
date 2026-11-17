@@ -1,0 +1,10 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Module à venir — Web Price List{% endblock %}
+{% block body %}
+<header class="page-heading"><div><h1>Module à venir</h1><p>Disponible à partir du sprint {{ required_sprint }}</p></div></header>
+<section class="card sprint-intro">
+    <p>L’application est actuellement limitée au sprint {{ sprint_scope.current }}. Ce module sera ouvert lors d’un prochain sprint.</p>
+    <div class="actions"><a class="button" href="{{ path('home') }}">Retour à l’accueil</a></div>
+</section>
+{% endblock %}

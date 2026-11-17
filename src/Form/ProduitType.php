@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Form;
+
+use App\Entity\Produit;
+use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\OptionsResolver\OptionsResolver;
+use Symfony\Component\Form\Extension\Core\Type\{ChoiceType, TextType, NumberType, EnumType};
+use Symfony\Bridge\Doctrine\Form\Type\EntityType;
+
+/**
+ * Saisie d’un produit avec classifications issues des enums, tolérance transmise comme chaîne
+ * et statut « Amalgamable » ; les amalgames eux-mêmes se cochent dans l’onglet dédié.
+ */
+class ProduitType extends AbstractType
+{
+    public function buildForm(FormBuilderInterface $builder, array $options): void
+    {
+        $builder->add('client', EntityType::class, ['label' => 'Client', 'required' => true, 'class' => \App\Entity\Client::class, 'placeholder' => 'Choisir…']);
+        $builder->add('reference', TextType::class, ['empty_data' => '', 'label' => 'Référence', 'required' => true]);
+        $builder->add('designation', TextType::class, ['empty_data' => '', 'label' => 'Désignation', 'required' => true]);
+        // Les choix sont issus des enums du modèle, pas d’un référentiel administrable.
+        $builder->add('typeProduit', EnumType::class, ['label' => 'Type produit', 'required' => true, 'class' => \App\Enum\ProductType::class, 'choice_label' => fn ($choice) => $choice->value, 'placeholder' => 'Choisir…']);
+        $builder->add('typeBusiness', EnumType::class, ['label' => 'Type business', 'required' => true, 'class' => \App\Enum\BusinessType::class, 'choice_label' => fn ($choice) => $choice->value, 'placeholder' => 'Choisir…']);
+        // Oui/Non comme sur la maquette ; la liste des amalgames se gère dans l’onglet « Amalgames ».
+        $builder->add('amalgamable', ChoiceType::class, ['label' => 'Amalgamable', 'required' => true, 'expanded' => true, 'choices' => ['Oui' => true, 'Non' => false], 'attr' => ['class' => 'segmented']]);
+        // Saisie à 0,1 près ; la colonne garde sa précision NUMERIC(14,4).
+        $builder->add('tolerancePlusMoins', NumberType::class, ['label' => 'Tolérance ± (%)', 'required' => true, 'input' => 'string', 'scale' => 1, 'html5' => true, 'attr' => ['min' => 0, 'step' => '0.1']]);
+    }
+
+    public function configureOptions(OptionsResolver $resolver): void
+    {
+        $resolver->setDefaults(['data_class' => Produit::class]);
+    }
+}
+
+

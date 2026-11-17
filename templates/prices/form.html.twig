@@ -1,0 +1,20 @@
+{# Création d’une version tarifaire datée, sans écrasement des versions précédentes. #}
+{% extends 'base.html.twig' %}
+{% import 'shared/icons.html.twig' as ui %}
+{% block title %}Nouveau tarif · Web Price List{% endblock %}
+{% block body %}
+<a class="back" href="{{ path('prices') }}">← Tarifs</a>
+<header class="page-heading">
+<div>
+<h1>Nouveau tarif</h1>
+<p>Programmer un nouveau prix</p>
+</div>
+</header>
+<section class="card form-card">{{ form_start(form) }}{{ form_errors(form) }}<div class="form-grid">
+{% for field in form %}{% if field.vars.name != '_token' %}{{ form_row(field) }}{% endif %}{% endfor %}
+</div>
+<div class="form-footer">
+<button class="button">{{ ui.icon('save') }}Enregistrer</button>
+</div>{{ form_end(form) }}</section>
+{% endblock %}
+

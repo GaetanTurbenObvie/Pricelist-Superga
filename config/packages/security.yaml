@@ -1,0 +1,24 @@
+# Le groupe est contrôlé par EntraAccess avant attribution de ROLE_USER ; aucun compte partagé local.
+security:
+    providers:
+        entra:
+            id: App\Security\EntraUserProvider
+    firewalls:
+        dev:
+            pattern: ^/(_profiler|_wdt|assets|build)/
+            security: false
+        main:
+            lazy: true
+            provider: entra
+            custom_authenticators:
+                - App\Security\EntraAuthenticator
+            entry_point: App\Security\EntraAuthenticator
+            logout:
+                path: /logout
+                target: app_login
+                invalidate_session: true
+                enable_csrf: true
+    access_control:
+        - { path: ^/login(?:/microsoft(?:/callback)?)?$, roles: PUBLIC_ACCESS }
+        - { path: ^/(assets|build)/, roles: PUBLIC_ACCESS }
+        - { path: ^/, roles: ROLE_USER }

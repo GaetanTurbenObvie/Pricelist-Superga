@@ -1,0 +1,163 @@
+{# Vue CRUD générique pilotée par Catalog : colonnes, filtres et chemins de propriétés autorisés. #}
+{% extends 'base.html.twig' %}
+{% import 'shared/icons.html.twig' as ui %}
+{% block title %}{{ title }} · Web Price List{% endblock %}
+{% block body %}
+<header class="page-heading">
+<div>
+<h1>{{ reference ? 'Référentiels' : title }}</h1>
+<p>{{ reference ? 'Administrer les listes utilisées dans l’application' : subtitle }}</p>
+</div>
+<a class="button" href="{{ reference ? path('reference_new', {kind:kind}) : path(kind ~ '_new') }}">{{ ui.icon('plus') }}{{ newLabel }}</a>
+</header>
+{% if reference %}
+<nav class="tabs" aria-label="Référentiels">
+{% for key, label in tabs %}
+<a class="{{ key == kind ? 'selected' : '' }}" href="{{ path('reference_list', {kind:key}) }}">{{ label }}</a>
+{% endfor %}
+</nav>
+<h2>{{ title }}</h2>
+{% endif %}
+<section class="card">
+<form method="get" class="filters" role="search">
+<label class="search-field"><span class="sr-only">Recherche</span>{{ ui.icon('search') }}<input type="search" name="q" value="{{ app.request.query.get('q') }}" placeholder="{{ kind in ['products', 'configurations'] ? 'Rechercher par référence, désignation ou client…' : (kind == 'clients' ? 'Rechercher un client…' : ({'type-of': 'Rechercher un type d’OF…', 'palliers': 'Rechercher un pallier…', 'type-vente': 'Rechercher un type de vente…'}[kind] ?? 'Rechercher…')) }}">
+</label>
+{% if filterOptions %}{% set activeFilters = filterOptions|keys|filter(f => app.request.query.get(f)) %}<button type="button" class="filter-toggle" aria-expanded="{{ activeFilters ? 'true' : 'false' }}" aria-controls="filter-fields">{{ ui.icon('filter') }}Filtres{% if activeFilters %}<span class="filter-count" title="Filtres actifs">{{ activeFilters|length }}</span>{% endif %}</button>{% endif %}
+{# Toutes les listes, comme sur les maquettes : pas de bouton « Rechercher » ni « Réinitialiser » ; recherche (dès 2 caractères)
+   et filtres s’appliquent dès qu’ils changent, « Tous » retire un filtre. #}
+<script>
+// Résultats rafraîchis sur place, sans recharger la page, pour ne jamais perdre la saisie ni le focus.
+(function (form) {
+    const search = form.querySelector('input[name="q"]');
+    let timer, latest = 0;
+    function refresh() {
+        const url = new URL(form.action || window.location.href, window.location.origin);
+        url.search = new URLSearchParams(new FormData(form)).toString();
+        const ticket = ++latest;
+        fetch(url, {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+            .then(function (response) { if (!response.ok) { throw new Error(); } return response.text(); })
+            .then(function (html) {
+                if (ticket !== latest) { return; } // une réponse plus récente est attendue
+                const page = new DOMParser().parseFromString(html, 'text/html');
+                document.getElementById('list-results').innerHTML = page.getElementById('list-results').innerHTML;
+                const toggle = form.querySelector('.filter-toggle'), fresh = page.querySelector('.filter-toggle');
+                if (toggle && fresh) { toggle.innerHTML = fresh.innerHTML; }
+                history.replaceState(null, '', url);
+            })
+            .catch(function () { if (ticket === latest) { form.submit(); } });
+    }
+    // Recherche à la saisie : dès 2 caractères, ou champ vidé, après une courte pause de frappe.
+    search.addEventListener('input', function () {
+        clearTimeout(timer);
+        const length = search.value.trim().length;
+        if (length === 0 || length >= 2) { timer = setTimeout(refresh, 300); }
+    });
+    form.addEventListener('change', function (event) { if ('SELECT' === event.target.tagName) { refresh(); } });
+    form.addEventListener('submit', function (event) { event.preventDefault(); clearTimeout(timer); refresh(); });
+})(document.currentScript.closest('form'));
+</script>
+{% if filterOptions %}
+{# Ligne des filtres, sous la barre de recherche ; ouverte d’office quand un filtre est actif. #}
+<div class="filter-fields" id="filter-fields" {{ activeFilters ? '' : 'hidden' }}{% if facets is defined and facets %} data-facets="{{ facets|json_encode }}"{% endif %}>{% for field, filter in filterOptions %}
+<label>{{ filter.label }}<select name="{{ field }}">
+<option value="">Tous</option>
+{% for choice in filter.choices %}
+<option value="{{ choice_value(choice) }}" {{ app.request.query.get(field) == choice_value(choice) ? 'selected' : '' }}>{{ choice_label(choice) }}</option>
+{% endfor %}
+</select>
+</label>
+{% endfor %}
+</div>
+<script>
+(function (form) {
+    const toggle = form.querySelector('.filter-toggle');
+    const panel = document.getElementById('filter-fields');
+    toggle.addEventListener('click', function () {
+        const open = toggle.getAttribute('aria-expanded') !== 'true';
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        panel.hidden = !open;
+    });
+    // Filtres cohérents : chaque liste ne propose que les valeurs qui donnent au moins un résultat
+    // avec les autres filtres choisis (combinaisons réelles fournies par le serveur).
+    const facets = panel.dataset.facets ? JSON.parse(panel.dataset.facets) : null;
+    if (facets) {
+        const selects = Array.from(panel.querySelectorAll('select')).filter(function (s) { return facets.length === 0 || s.name in facets[0]; });
+        const restrict = function () {
+            for (let pass = 0; pass < selects.length; pass++) {
+                let changed = false;
+                selects.forEach(function (select) {
+                    const others = selects.filter(function (s) { return s !== select && s.value !== ''; });
+                    const allowed = new Set(facets.filter(function (f) {
+                        return others.every(function (s) { return f[s.name] === s.value; });
+                    }).map(function (f) { return f[select.name]; }));
+                    select.querySelectorAll('option').forEach(function (option) { option.hidden = option.value !== '' && !allowed.has(option.value); });
+                    if (select.value !== '' && !allowed.has(select.value)) { select.value = ''; changed = true; }
+                });
+                if (!changed) { break; }
+            }
+        };
+        // Réglé avant le rafraîchissement de la liste, déclenché ensuite par le formulaire.
+        selects.forEach(function (select) { select.addEventListener('change', restrict); });
+        restrict();
+    }
+})(document.currentScript.closest('form'));
+</script>
+{% endif %}
+</form>
+<div id="list-results">
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+{% for label in columns %}
+<th>{{ label }}</th>
+{% endfor %}{% if kind == 'clients' %}
+<th>Produits</th>
+<th>Configurations</th>
+<th>Tarifs</th>
+{% endif %}
+<th>Actions</th>
+</tr>
+</thead>
+<tbody>
+{% for item in items %}
+<tr>
+{% for field in columns|keys %}
+<td>
+{% if loop.first and not reference %}
+<a class="primary-link" href="{{ path(kind ~ '_show', {id:item.id}) }}">{{ field_value(item,field) }}</a>
+{% elseif field == 'amalgamable' %}<span class="badge {{ item.amalgamable ? 'active' : 'past' }}">{{ item.amalgamable ? 'Oui' : 'Non' }}</span>
+{% elseif field == 'label' %}<strong>{{ item }}</strong>
+{% else %}{{ field_value(item,field) }}{{ field ends with 'pourcentageDePertes' ? ' %' : '' }}{% endif %}
+</td>
+{% endfor %}
+{% if kind == 'clients' %}
+<td>{{ counts[item.id].produits }}</td>
+<td>{{ counts[item.id].configurations }}</td>
+<td>{{ counts[item.id].tarifs }}</td>
+{% endif %}
+<td>
+<div class="actions">
+{% if kind == 'products' %}
+{# Maquette 02 révisée : la liste ouvre la fiche en consultation, d’où l’on modifie. #}
+<a class="button small secondary" href="{{ path('products_show', {id:item.id}) }}">{{ ui.icon('eye') }}Voir</a>
+{% else %}
+<a class="button small secondary" href="{{ reference ? path('reference_edit', {kind:kind,id:item.id}) : path(kind ~ '_edit', {id:item.id}) }}">{{ ui.icon('edit') }}Modifier</a>
+{% endif %}
+{# Maquettes : les listes ne proposent que « Modifier » (configurations, référentiels). #}
+</div>
+</td>
+</tr>
+{% else %}
+<tr>
+<td colspan="{{ columns|length + (kind == 'clients' ? 4 : 1) }}" class="empty">Aucun résultat.</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% include 'shared/pagination.html.twig' %}
+</div>
+</section>
+{% endblock %}
+
