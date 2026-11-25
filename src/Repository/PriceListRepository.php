@@ -7,70 +7,99 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
- * Requêtes de versions tarifaires regroupées par leurs deux dimensions métier :
- * configuration et type de vente.
- * Une ligne représentative sert à identifier une combinaison, sans être forcément son tarif actif.
+ * Prix des price lists : une ligne par élément du prix (configuration + type de vente + date de début).
+ * Les lignes d’une configuration qui partagent une date forment un tarif (version complète) ; voir PriceSheets.
  */
 class PriceListRepository extends CatalogRepository
 {
-    public function combination(PriceList $price): \Doctrine\ORM\QueryBuilder
+    public function hasPrices(\App\Entity\ConfigurationProduction $configuration): bool
     {
-        return $this->createQueryBuilder('p')
-            ->andWhere('p.configurationProduction = :configurationProduction')->setParameter('configurationProduction', $price->getConfigurationProduction())
-            ->andWhere('p.typeVenteProduit = :typeVenteProduit')->setParameter('typeVenteProduit', $price->getTypeVenteProduit());
+        return $this->count(['configurationProduction' => $configuration]) > 0;
     }
 
-    public function applicable(PriceList $combination, \DateTimeInterface $date): ?PriceList
+    /** Configurations qui n’ont pas encore de price list : seules proposées pour en créer une (une price list par configuration). */
+    public function unpricedConfigurations(\Doctrine\ORM\EntityRepository $configurations): \Doctrine\ORM\QueryBuilder
     {
-        return $this->combination($combination)->andWhere('p.dateDebutValidite <= :date')
-            ->setParameter('date', $date->format('Y-m-d'))->orderBy('p.dateDebutValidite', \SortDirection::Descending)
-            ->setMaxResults(1)->getQuery()->getOneOrNullResult();
+        // Regroupées par client (ordre alphabétique), puis par référence produit, type d’OF et pallier.
+        return $configurations->createQueryBuilder('c')->join('c.produit', 'p')->addSelect('p')->join('p.client', 'cl')->addSelect('cl')
+            ->join('c.typeOf', 't')->addSelect('t')->join('c.pallierProduction', 'pp')->addSelect('pp')->join('pp.siteProduction', 's')->addSelect('s')
+            ->where('NOT EXISTS (SELECT v.id FROM App\Entity\PriceList v WHERE v.configurationProduction = c)')
+            ->orderBy('cl.nomClient', \SortDirection::Ascending)->addOrderBy('p.reference', \SortDirection::Ascending)->addOrderBy('t.libelle', \SortDirection::Ascending)
+            ->addOrderBy('s.libelle', \SortDirection::Ascending)->addOrderBy('pp.quantiteConditionnee', \SortDirection::Ascending)->addOrderBy('c.id', \SortDirection::Ascending);
     }
 
-    public function next(PriceList $combination, \DateTimeInterface $date): ?PriceList
+    /** Supprime une version à venir avant de la remplacer par une nouvelle saisie à la même date. */
+    public function deleteVersion(\App\Entity\ConfigurationProduction $configuration, \DateTimeInterface $date): void
     {
-        return $this->combination($combination)->andWhere('p.dateDebutValidite > :date')
-            ->setParameter('date', $date->format('Y-m-d'))->orderBy('p.dateDebutValidite', \SortDirection::Ascending)
-            ->setMaxResults(1)->getQuery()->getOneOrNullResult();
+        $this->createQueryBuilder('p')->delete()
+            ->where('p.configurationProduction = :configuration')->setParameter('configuration', $configuration)
+            ->andWhere('p.dateDebutValidite = :date')->setParameter('date', $date->format('Y-m-d'))
+            ->getQuery()->execute();
     }
 
-    public function history(PriceList $combination): array
+    /** Tableau de bord : nombre de configurations dont la price list a un tarif en vigueur. */
+    public function countInForce(\DateTimeInterface $date): int
     {
-        return $this->combination($combination)->orderBy('p.dateDebutValidite', \SortDirection::Descending)->getQuery()->getResult();
+        return (int) $this->createQueryBuilder('p')->select('COUNT(DISTINCT IDENTITY(p.configurationProduction))')
+            ->where('p.dateDebutValidite <= :date')->setParameter('date', $date->format('Y-m-d'))
+            ->getQuery()->getSingleScalarResult();
     }
 
-    public function combinations(string $query = '', string $status = '', ?\DateTimeInterface $date = null): array
+    /**
+     * Toutes les versions des configurations données, avec leur type de vente, en une requête.
+     *
+     * @param list<\App\Entity\ConfigurationProduction> $configurations
+     *
+     * @return list<PriceList>
+     */
+    public function versionsOf(array $configurations): array
     {
-        // Conserver aussi les combinaisons dont aucune version n’a encore pris effet.
-        return $this->combinationQuery($query, $status, $date)->getQuery()->getResult();
+        if (!$configurations) {
+            return [];
+        }
+        return $this->createQueryBuilder('p')->join('p.typeVenteProduit', 't')->addSelect('t')
+            ->where('p.configurationProduction IN (:configurations)')->setParameter('configurations', $configurations)
+            ->orderBy('p.dateDebutValidite', \SortDirection::Ascending)->addOrderBy('p.id', \SortDirection::Ascending)
+            ->getQuery()->getResult();
     }
 
-    public function combinationQuery(string $query = '', string $status = '', ?\DateTimeInterface $date = null): \Doctrine\ORM\QueryBuilder
+    /**
+     * Liste des tarifs : une ligne par configuration qui a au moins un tarif (sa price list).
+     * Recherche sans accents sur la référence, la désignation et le client ; filtres statut et client.
+     *
+     * @return array{items: list<\App\Entity\ConfigurationProduction>, total: int, page: int, pages: int}
+     */
+    public function searchConfigurations(string $query, string $status, string $client, int $page, \DateTimeInterface $date, int $limit = 15): array
     {
-        // MIN(id) choisit un représentant stable par combinaison, pas la version actuellement applicable.
-        $qb = $this->createQueryBuilder('p')->where('p.id IN (SELECT MIN(v.id) FROM App\\Entity\\PriceList v GROUP BY v.configurationProduction, v.typeVenteProduit)')->orderBy('p.id', \SortDirection::Descending);
+        $qb = $this->getEntityManager()->createQueryBuilder()->select('c', 'product', 'cl')
+            ->from(\App\Entity\ConfigurationProduction::class, 'c')->join('c.produit', 'product')->join('product.client', 'cl')
+            ->where('EXISTS (SELECT v.id FROM App\\Entity\\PriceList v WHERE v.configurationProduction = c)')
+            ->orderBy('product.reference', \SortDirection::Ascending)->addOrderBy('c.id', \SortDirection::Ascending);
         if ('' !== trim($query)) {
-            $qb->join('p.configurationProduction', 'c')->join('c.produit', 'product')
-                ->andWhere('LOWER(product.reference) LIKE :q OR LOWER(product.designation) LIKE :q')->setParameter('q', '%'.mb_strtolower(trim($query)).'%');
+            $qb->andWhere('SANS_ACCENT(product.reference) LIKE :q OR SANS_ACCENT(product.designation) LIKE :q OR SANS_ACCENT(cl.nomClient) LIKE :q')
+                ->setParameter('q', '%'.\App\Doctrine\SansAccent::fold($query).'%');
         }
-        // Le filtre porte sur l’existence d’une version : une combinaison peut être active et avoir un prix futur.
+        if (ctype_digit($client)) {
+            $qb->andWhere('cl.id = :client')->setParameter('client', (int) $client);
+        }
+        // Une configuration peut avoir à la fois un tarif actif et un tarif à venir.
         if (in_array($status, ['active', 'future'], true)) {
-            $operator = 'active' === $status ? '<=' : '>';
-            $qb->andWhere('EXISTS (SELECT v2.id FROM App\\Entity\\PriceList v2 WHERE v2.configurationProduction = p.configurationProduction AND v2.typeVenteProduit = p.typeVenteProduit AND v2.dateDebutValidite '.$operator.' :date)')
-                ->setParameter('date', ($date ?? new \DateTimeImmutable('today', new \DateTimeZone('Europe/Paris')))->format('Y-m-d'));
+            $qb->andWhere('EXISTS (SELECT s.id FROM App\\Entity\\PriceList s WHERE s.configurationProduction = c AND s.dateDebutValidite '.('active' === $status ? '<=' : '>').' :date)')
+                ->setParameter('date', $date->format('Y-m-d'));
         }
-        return $qb;
+        $total = count(new \Doctrine\ORM\Tools\Pagination\Paginator($qb));
+        $pages = max(1, (int) ceil($total / $limit));
+        $page = min(max(1, $page), $pages);
+        $qb->setFirstResult(($page - 1) * $limit)->setMaxResults($limit);
+        return ['items' => iterator_to_array(new \Doctrine\ORM\Tools\Pagination\Paginator($qb)), 'total' => $total, 'page' => $page, 'pages' => $pages];
     }
 
-    public function searchCombinations(string $query, string $status, int $page, \DateTimeInterface $date): array
+    /** Clients qui ont au moins une configuration tarifée : choix du filtre « Client » de la liste des tarifs. */
+    public function pricedClients(): array
     {
-        $qb = $this->combinationQuery($query, $status, $date);
-        $total = count(new \Doctrine\ORM\Tools\Pagination\Paginator($qb));
-        $pages = max(1, (int) ceil($total / 15));
-        $page = min(max(1, $page), $pages);
-        $qb->setFirstResult(($page - 1) * 15)->setMaxResults(15);
-        return ['items' => $qb->getQuery()->getResult(), 'total' => $total, 'page' => $page, 'pages' => $pages];
+        return $this->getEntityManager()->createQuery('SELECT DISTINCT cl FROM App\\Entity\\Client cl JOIN App\\Entity\\Produit pr WITH pr.client = cl JOIN App\\Entity\\ConfigurationProduction c WITH c.produit = pr WHERE EXISTS (SELECT v.id FROM App\\Entity\\PriceList v WHERE v.configurationProduction = c) ORDER BY cl.nomClient ASC')->getResult();
     }
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, PriceList::class);

@@ -24,8 +24,13 @@ class ConfigurationProductionType extends AbstractType
             'group_by' => fn (\App\Entity\Produit $p) => (string) $p->getClient()]);
         // La description du référentiel accompagne chaque type d’OF dans la liste (texte d’aide et info-bulle).
         $builder->add('typeOf', EntityType::class, ['label' => 'Type d’OF', 'required' => true, 'class' => \App\Entity\TypeOf::class, 'placeholder' => 'Choisir…',
+            'query_builder' => fn (EntityRepository $r) => $r->createQueryBuilder('t')->orderBy('t.libelle', \SortDirection::Ascending),
             'choice_attr' => fn (\App\Entity\TypeOf $t) => ['data-description' => (string) $t->getDescription(), 'title' => (string) $t->getDescription()]]);
-        $builder->add('pallierProduction', EntityType::class, ['label' => 'Pallier de production', 'required' => true, 'class' => \App\Entity\PallierProduction::class, 'placeholder' => 'Choisir…']);
+        // Palliers dans l’ordre de leur libellé « Site A · 10 000 UC · 5 000 L · 2 % pertes » (valeurs numériques).
+        $builder->add('pallierProduction', EntityType::class, ['label' => 'Pallier de production', 'required' => true, 'class' => \App\Entity\PallierProduction::class, 'placeholder' => 'Choisir…',
+            'query_builder' => fn (EntityRepository $r) => $r->createQueryBuilder('p')->join('p.siteProduction', 's')->addSelect('s')
+                ->orderBy('s.libelle', \SortDirection::Ascending)->addOrderBy('p.quantiteConditionnee', \SortDirection::Ascending)->addOrderBy('p.uniteConditionnement', \SortDirection::Ascending)
+                ->addOrderBy('p.volumeFabrique', \SortDirection::Ascending)->addOrderBy('p.uniteFabrication', \SortDirection::Ascending)->addOrderBy('p.pourcentageDePertes', \SortDirection::Ascending)]);
     }
 
     public function configureOptions(OptionsResolver $resolver): void

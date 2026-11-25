@@ -17,8 +17,8 @@ class CatalogExtension extends AbstractExtension
     {
         // La conversion float est limitée à la présentation, jamais aux calculs ni à la persistance.
         return [
-            // Tarifs : deux décimales fixes.
-            new TwigFilter('price_amount', fn ($amount): string => number_format((float) $amount, 2, ',', ' ')),
+            // Montants : 2 décimales, 3 quand le montant en a une (0,35 ; 1,428 ; 2,00), comme la price list du client.
+            new TwigFilter('price_amount', fn ($amount): string => preg_replace('/(,\d\d\d*?)0+$/', '$1', number_format((float) $amount, 3, ',', ' '))),
             // Nombre de décimales fixe, par exemple 0,5 pour une tolérance ou 3,0 pour un pourcentage.
             new TwigFilter('decimal_fr', fn ($value, int $scale = 1): string => null === $value ? '—' : number_format((float) $value, $scale, ',', ' ')),
             // Sans zéros décimaux inutiles : 1 000 ou 2 500,5.

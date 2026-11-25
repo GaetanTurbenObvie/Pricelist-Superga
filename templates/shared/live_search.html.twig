@@ -1,0 +1,33 @@
+{# Liste rafraîchie sur place : recherche dès 2 caractères et filtres appliqués dès qu’ils changent, sans recharger la page.
+   À inclure dans le <form class="filters"> ; les résultats doivent être dans #list-results. #}
+<script>
+// Résultats rafraîchis sur place, sans recharger la page, pour ne jamais perdre la saisie ni le focus.
+(function (form) {
+    const search = form.querySelector('input[name="q"]');
+    let timer, latest = 0;
+    function refresh() {
+        const url = new URL(form.action || window.location.href, window.location.origin);
+        url.search = new URLSearchParams(new FormData(form)).toString();
+        const ticket = ++latest;
+        fetch(url, {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+            .then(function (response) { if (!response.ok) { throw new Error(); } return response.text(); })
+            .then(function (html) {
+                if (ticket !== latest) { return; } // une réponse plus récente est attendue
+                const page = new DOMParser().parseFromString(html, 'text/html');
+                document.getElementById('list-results').innerHTML = page.getElementById('list-results').innerHTML;
+                const toggle = form.querySelector('.filter-toggle'), fresh = page.querySelector('.filter-toggle');
+                if (toggle && fresh) { toggle.innerHTML = fresh.innerHTML; }
+                history.replaceState(null, '', url);
+            })
+            .catch(function () { if (ticket === latest) { form.submit(); } });
+    }
+    // Recherche à la saisie : dès 2 caractères, ou champ vidé, après une courte pause de frappe.
+    search.addEventListener('input', function () {
+        clearTimeout(timer);
+        const length = search.value.trim().length;
+        if (length === 0 || length >= 2) { timer = setTimeout(refresh, 300); }
+    });
+    form.addEventListener('change', function (event) { if ('SELECT' === event.target.tagName) { refresh(); } });
+    form.addEventListener('submit', function (event) { event.preventDefault(); clearTimeout(timer); refresh(); });
+})(document.currentScript.closest('form'));
+</script>

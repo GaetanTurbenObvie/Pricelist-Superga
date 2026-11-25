@@ -17,7 +17,8 @@ class ProduitType extends AbstractType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
-        $builder->add('client', EntityType::class, ['label' => 'Client', 'required' => true, 'class' => \App\Entity\Client::class, 'placeholder' => 'Choisir…']);
+        $builder->add('client', EntityType::class, ['label' => 'Client', 'required' => true, 'class' => \App\Entity\Client::class, 'placeholder' => 'Choisir…',
+            'query_builder' => fn (\Doctrine\ORM\EntityRepository $r) => $r->createQueryBuilder('c')->orderBy('c.nomClient', \SortDirection::Ascending)]);
         $builder->add('reference', TextType::class, ['empty_data' => '', 'label' => 'Référence', 'required' => true]);
         $builder->add('designation', TextType::class, ['empty_data' => '', 'label' => 'Désignation', 'required' => true]);
         // Les choix sont issus des enums du modèle, pas d’un référentiel administrable.

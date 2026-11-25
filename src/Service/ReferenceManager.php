@@ -17,6 +17,7 @@ class ReferenceManager
     {
         $usage = match (true) {
             $reference instanceof \App\Entity\TypeOf => [\App\Entity\ConfigurationProduction::class, 'typeOf'],
+            $reference instanceof \App\Entity\Site => [\App\Entity\PallierProduction::class, 'siteProduction'],
             $reference instanceof \App\Entity\PallierProduction => [\App\Entity\ConfigurationProduction::class, 'pallierProduction'],
             $reference instanceof \App\Entity\TypeVenteProduit => [\App\Entity\PriceList::class, 'typeVenteProduit'],
             default => throw new \InvalidArgumentException('Référentiel inconnu.'),

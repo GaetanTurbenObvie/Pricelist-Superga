@@ -16,7 +16,9 @@ class ClientRepository extends CatalogRepository
     {
         $counts = [];
         foreach (['produits' => [\App\Entity\Produit::class, 'e.client'], 'configurations' => [\App\Entity\ConfigurationProduction::class, 'p.client'], 'tarifs' => [\App\Entity\PriceList::class, 'p.client']] as $key => [$class, $path]) {
-            $qb = $this->getEntityManager()->createQueryBuilder()->select('COUNT(e.id)')->from($class, 'e');
+            // Tarifs : nombre de price lists (une par configuration tarifée), comme les lignes de la liste des tarifs,
+            // et non le nombre de lignes de prix (éléments × versions).
+            $qb = $this->getEntityManager()->createQueryBuilder()->select('tarifs' === $key ? 'COUNT(DISTINCT c.id)' : 'COUNT(e.id)')->from($class, 'e');
             if ('configurations' === $key) { $qb->join('e.produit', 'p'); }
             if ('tarifs' === $key) { $qb->join('e.configurationProduction', 'c')->join('c.produit', 'p'); }
             $counts[$key] = $qb->where($path.' = :client')->setParameter('client', $client)->getQuery()->getSingleScalarResult();

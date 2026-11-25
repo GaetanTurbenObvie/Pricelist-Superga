@@ -14,7 +14,7 @@
 </tbody></table></div><p class="context">{{ products|length }} produit(s) affiché(s) sur {{ counts['Produits'] }}</p></section>
 <section class="card"><div class="card-heading"><h2>Dernières versions tarifaires</h2><a href="{{ path('prices') }}">Voir tous ›</a></div>
 <div class="table-wrap"><table><thead><tr><th>Référence</th><th>Type d’OF</th><th>Type de vente</th><th>Tarif</th><th>Depuis</th></tr></thead><tbody>
-{% for price in prices %}<tr><td><a href="{{ path('prices_history',{id:price.id}) }}">{{ price.configurationProduction.produit.reference }}</a></td><td>{{ price.configurationProduction.typeOf }}</td><td>{{ price.typeVenteProduit }}</td><td>{{ price.tarifUnitaire|price_amount }} €</td><td>{{ price.dateDebutValidite|date('d/m/Y') }}</td></tr>{% else %}<tr><td colspan="5" class="empty">Aucun tarif.</td></tr>{% endfor %}
+{% for price in prices %}<tr><td><a href="{{ path('prices_configuration',{id:price.configurationProduction.id}) }}">{{ price.configurationProduction.produit.reference }}</a></td><td>{{ price.configurationProduction.typeOf }}</td><td>{{ price.typeVenteProduit }}</td><td>{{ price.tarifUnitaire|price_amount }} €</td><td>{{ price.dateDebutValidite|date('d/m/Y') }}</td></tr>{% else %}<tr><td colspan="5" class="empty">Aucun tarif.</td></tr>{% endfor %}
 </tbody></table></div></section>
 </div>
 <section class="card"><h2>Accès rapides</h2><div class="quick-links">

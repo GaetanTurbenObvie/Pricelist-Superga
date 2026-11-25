@@ -2,7 +2,7 @@
 
 namespace App\Tests\Controller;
 
-use App\Entity\{Client, Produit, ConfigurationProduction, TypeOf, PallierProduction};
+use App\Entity\{Client, Produit, ConfigurationProduction, TypeOf, PallierProduction, Site};
 use App\Enum\{ProductType, BusinessType};
 use App\Repository\CatalogRepository;
 use App\Service\Catalog;
@@ -19,7 +19,7 @@ class CatalogViewTest extends WebTestCase
 
     public static function lists(): array
     {
-        return [['products', '/products'], ['clients', '/clients'], ['configurations', '/configurations'], ['type-of', '/references'], ['palliers', '/references/palliers'], ['type-vente', '/references/type-vente']];
+        return [['products', '/products'], ['clients', '/clients'], ['configurations', '/configurations'], ['type-of', '/references'], ['sites', '/references/sites'], ['palliers', '/references/palliers'], ['type-vente', '/references/type-vente']];
     }
 
     #[DataProvider('lists')]
@@ -32,7 +32,7 @@ class CatalogViewTest extends WebTestCase
         $product = (new Produit())->setReference('P-DEMO')->setDesignation('Gel douche')->setClient($client)->setTypeProduit(ProductType::Soin)->setTypeBusiness(BusinessType::FullService);
         if ('products' === $kind) { $entity = $product; }
         elseif ('clients' === $kind) { $entity = $client; }
-        elseif ('configurations' === $kind) { $entity = (new ConfigurationProduction())->setProduit($product)->setTypeOf((new TypeOf())->setLibelle('Conditionnement'))->setPallierProduction((new PallierProduction())->setSiteProduction('Site démo')->setQuantiteConditionnee(1000)->setUniteConditionnement('UC')->setUniteFabrication('L')); }
+        elseif ('configurations' === $kind) { $entity = (new ConfigurationProduction())->setProduit($product)->setTypeOf((new TypeOf())->setLibelle('Conditionnement'))->setPallierProduction((new PallierProduction())->setSiteProduction((new Site())->setLibelle('Site démo'))->setQuantiteConditionnee(1000)->setUniteConditionnement('UC')->setUniteFabrication('L')); }
         elseif ('palliers' !== $kind) { $entity->setLibelle('Valeur démo'); }
         (new \ReflectionProperty($entity, 'id'))->setValue($entity, 1);
         $repo = $this->createMock(CatalogRepository::class);

@@ -48,6 +48,7 @@ final class SprintScopeTest extends WebTestCase
                 $parameters[$variable] = match ($variable) {
                     'kind' => 'type-of',
                     'other' => 2,
+                    'date' => '2099-01-01',
                     default => 1,
                 };
             }

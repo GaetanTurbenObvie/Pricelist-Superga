@@ -1,0 +1,37 @@
+{# Bouton « Filtres » (ligne de filtres #filter-fields) et filtres cohérents entre eux via data-facets.
+   À inclure dans le <form class="filters">, après #filter-fields. #}
+<script>
+(function (form) {
+    const toggle = form.querySelector('.filter-toggle');
+    const panel = document.getElementById('filter-fields');
+    if (!toggle || !panel) { return; }
+    toggle.addEventListener('click', function () {
+        const open = toggle.getAttribute('aria-expanded') !== 'true';
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        panel.hidden = !open;
+    });
+    // Filtres cohérents : chaque liste ne propose que les valeurs qui donnent au moins un résultat
+    // avec les autres filtres choisis (combinaisons réelles fournies par le serveur).
+    const facets = panel.dataset.facets ? JSON.parse(panel.dataset.facets) : null;
+    if (facets) {
+        const selects = Array.from(panel.querySelectorAll('select')).filter(function (s) { return facets.length === 0 || s.name in facets[0]; });
+        const restrict = function () {
+            for (let pass = 0; pass < selects.length; pass++) {
+                let changed = false;
+                selects.forEach(function (select) {
+                    const others = selects.filter(function (s) { return s !== select && s.value !== ''; });
+                    const allowed = new Set(facets.filter(function (f) {
+                        return others.every(function (s) { return f[s.name] === s.value; });
+                    }).map(function (f) { return f[select.name]; }));
+                    select.querySelectorAll('option').forEach(function (option) { option.hidden = option.value !== '' && !allowed.has(option.value); });
+                    if (select.value !== '' && !allowed.has(select.value)) { select.value = ''; changed = true; }
+                });
+                if (!changed) { break; }
+            }
+        };
+        // Réglé avant le rafraîchissement de la liste, déclenché ensuite par le formulaire.
+        selects.forEach(function (select) { select.addEventListener('change', restrict); });
+        restrict();
+    }
+})(document.currentScript.closest('form'));
+</script>

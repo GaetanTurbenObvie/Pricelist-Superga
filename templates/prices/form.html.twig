@@ -1,20 +1,112 @@
-{# Création d’une version tarifaire datée, sans écrasement des versions précédentes. #}
+{# Création de la price list d’une configuration (sans tarif), ou nouveau tarif d’une price list existante à partir d’une date.
+   En modification, le dernier tarif est repris en entier : on change les montants, on ajoute ou on retire des éléments.
+   « editing » : correction d’un tarif à venir (date et montants), tant qu’il n’est pas en vigueur. #}
+{# Depuis une price list, on ne modifie pas le tarif en vigueur : on programme un nouveau tarif à une date future. #}
+{% set heading = editing ? 'Modifier le tarif à venir' : (sheet ? 'Programmer un tarif' : 'Nouveau tarif') %}
 {% extends 'base.html.twig' %}
 {% import 'shared/icons.html.twig' as ui %}
-{% block title %}Nouveau tarif · Web Price List{% endblock %}
+{% block title %}{{ heading }} · Web Price List{% endblock %}
 {% block body %}
-<a class="back" href="{{ path('prices') }}">← Tarifs</a>
 <header class="page-heading">
-<div>
-<h1>Nouveau tarif</h1>
-<p>Programmer un nouveau prix</p>
+<div><h1>{{ heading }}</h1><p>{{ sheet ? configuration.produit.reference ~ ' — ' ~ configuration.produit.designation : 'Créer la price list d’une configuration' }}</p></div>
+<div class="actions">
+{# Même retour sur tous les écrans de tarifs : la liste des tarifs. #}
+<a class="button secondary" href="{{ path('prices') }}">{{ ui.icon('arrow') }}Tarifs</a>
+<button class="button" type="submit" form="price-form">{{ ui.icon('save') }}Enregistrer</button>
 </div>
 </header>
-<section class="card form-card">{{ form_start(form) }}{{ form_errors(form) }}<div class="form-grid">
-{% for field in form %}{% if field.vars.name != '_token' %}{{ form_row(field) }}{% endif %}{% endfor %}
+<section class="card form-card">
+{{ form_start(form, {attr: {id: 'price-form', novalidate: 'novalidate'}}) }}{{ form_errors(form) }}
+<div class="form-grid">
+{{ form_row(form.configuration) }}
+{# Le nouveau tarif commence après le tarif en vigueur : le calendrier ne propose pas de date antérieure. #}
+{{ form_row(form.dateDebutValidite, sheet and sheet.current ? {attr: {min: sheet.current.date|date_modify('+1 day')|date('Y-m-d')}} : {}) }}
 </div>
-<div class="form-footer">
-<button class="button">{{ ui.icon('save') }}Enregistrer</button>
-</div>{{ form_end(form) }}</section>
+{% if editing %}<p class="context field-hint">Tarif programmé le {{ editing.date|date('d/m/Y') }} : vous pouvez changer sa date et ses montants tant qu’il n’est pas entré en vigueur.{% if sheet.current %} Le tarif en vigueur depuis le {{ sheet.current.date|date('d/m/Y') }} reste appliqué jusqu’à la nouvelle date.{% endif %}</p>
+{% elseif sheet %}<p class="context field-hint">{% if sheet.current %}Le tarif en vigueur depuis le {{ sheet.current.date|date('d/m/Y') }} reste appliqué jusqu’à cette date. {% endif %}Si un tarif est déjà programmé à cette date, il est remplacé.</p>
+{% elseif not form.configuration.vars.choices %}<p class="context field-hint">Toutes les configurations ont déjà une price list : modifiez leur tarif depuis la price list.</p>{% endif %}
+<h2>Éléments du prix</h2>
+<p class="context field-hint">Un élément par type de vente, montants à 3 décimales au plus. Le prix de vente unitaire additionne les éléments unitaires et les éléments globaux, répartis automatiquement sur la quantité du pallier. Le tarif enregistré comprend exactement les éléments ci-dessous.</p>
+{{ form_errors(form.lines) }}
+<div class="table-wrap lines-wrap">
+<table class="price-lines">
+<thead>
+<tr><th>Type de vente</th><th>Montant (€)</th><th><span class="sr-only">Retirer la ligne</span></th></tr>
+</thead>
+<tbody id="price-lines">
+{% for line in form.lines %}
+<tr class="price-line">
+<td>{{ form_widget(line.type) }}{{ form_errors(line.type) }}</td>
+<td>{{ form_widget(line.montant) }}{{ form_errors(line.montant) }}</td>
+<td><button type="button" class="button small secondary" data-remove-line>{{ ui.icon('trash') }}Retirer</button></td>
+</tr>
+{% endfor %}
+</tbody>
+<tfoot>
+<tr class="add-line-row"><td colspan="3"><button type="button" class="button small secondary" id="add-line">{{ ui.icon('plus') }}Ajouter un élément</button></td></tr>
+<tr class="total-row"><td>Prix de vente unitaire</td><td class="amount" id="price-total">—</td><td></td></tr>
+</tfoot>
+</table>
+</div>
+{# Modèle d’une ligne ajoutée ; __name__ est remplacé par un index unique. #}
+<template id="price-line-template"><tr class="price-line"><td>{{ form_widget(form.lines.vars.prototype.type) }}</td><td>{{ form_widget(form.lines.vars.prototype.montant) }}</td><td><button type="button" class="button small secondary" data-remove-line>{{ ui.icon('trash') }}Retirer</button></td></tr></template>
+{% do form.lines.setRendered %}
+{{ form_end(form) }}
+</section>
+{% include 'shared/combo.html.twig' %}
+<script>
+// Configuration : on tape pour filtrer (référence, désignation, type d’OF, pallier ou client), configurations groupées par client.
+// Une price list existante garde sa configuration (liste désactivée) : pas de recherche.
+(function (select) {
+    if (select && !select.disabled) {
+        combo(select, {searchable: true, placeholder: 'Rechercher une configuration (référence, désignation, client, type d’OF, pallier)…', empty: 'Aucune configuration sans price list trouvée.'});
+    }
+})(document.querySelector('#price-form select[name$="[configuration]"]'));
+(function (form) {
+    const body = document.getElementById('price-lines');
+    const template = document.getElementById('price-line-template');
+    const total = document.getElementById('price-total');
+    let index = body.querySelectorAll('.price-line').length;
+    const format = new Intl.NumberFormat('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 3});
+    // Total des éléments unitaires saisis, recalculé à chaque modification.
+    // Élément unitaire : son montant ; élément global : son montant ÷ quantité du pallier de la configuration.
+    const configuration = form.querySelector('select[name$="[configuration]"]');
+    function quantity() {
+        const option = configuration.options[configuration.selectedIndex];
+        return option ? parseFloat(option.dataset.quantite || '0') : 0;
+    }
+    // Type de vente : on tape pour filtrer, comme les autres listes (lignes existantes et lignes ajoutées).
+    function searchable(row) {
+        combo(row.querySelector('select'), {searchable: true, placeholder: 'Rechercher un type de vente…', empty: 'Aucun type de vente trouvé.'});
+    }
+    body.querySelectorAll('.price-line').forEach(searchable);
+    function refresh() {
+        let sum = 0, any = false;
+        body.querySelectorAll('.price-line').forEach(function (row) {
+            // Champs repérés par leur nom : la ligne contient aussi la saisie de recherche du type de vente.
+            const select = row.querySelector('select'), amount = row.querySelector('input[name$="[montant]"]');
+            const option = select.options[select.selectedIndex];
+            if (!option || !option.dataset.mode || amount.value === '') { return; }
+            const value = parseFloat(amount.value.replace(',', '.')) || 0;
+            if (option.dataset.mode === 'Unitaire') { sum += value; any = true; }
+            else if (quantity() > 0) { sum += value / quantity(); any = true; }
+        });
+        total.textContent = any ? format.format(Math.round(sum * 1e3) / 1e3) + ' €' : '—';
+    }
+    document.getElementById('add-line').addEventListener('click', function () {
+        body.insertAdjacentHTML('beforeend', template.innerHTML.replace(/__name__/g, String(index++)));
+        searchable(body.lastElementChild);
+        body.lastElementChild.querySelector('.combo-input').focus();
+        refresh();
+    });
+    body.addEventListener('click', function (event) {
+        const button = event.target.closest('[data-remove-line]');
+        if (button) { button.closest('tr').remove(); refresh(); }
+    });
+    body.addEventListener('input', refresh);
+    body.addEventListener('change', refresh);
+    configuration.addEventListener('change', refresh);
+    refresh();
+})(document.getElementById('price-form'));
+</script>
 {% endblock %}
-

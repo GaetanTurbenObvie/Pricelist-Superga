@@ -1,0 +1,93 @@
+{# Liste déroulante où l’on tape pour filtrer (sans accents, majuscules ni espaces), options regroupées par <optgroup>.
+   La liste native reste dans le formulaire (masquée) : c’est elle qui est envoyée au serveur. #}
+<script>
+function sansAccent(text) { return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); } // « etiquetage » trouve « Étiquetage »
+// Listes déroulantes enrichies (configuration, nouveau tarif) :
+// - Produit : on tape pour filtrer (référence, désignation ou client), produits groupés par client ;
+// - Type d’OF : on tape pour filtrer ; la description du référentiel s’affiche sous chaque type (et en info-bulle au survol) ;
+// - Pallier de production : on tape pour filtrer (site, quantité, unités).
+function combo(select, settings) {
+    if (!select) { return; }
+    const box = document.createElement('div'); box.className = 'combo';
+    const input = document.createElement('input');
+    input.type = 'text'; input.className = 'combo-input'; input.autocomplete = 'off';
+    input.placeholder = settings.placeholder; input.readOnly = !settings.searchable;
+    input.setAttribute('role', 'combobox'); input.setAttribute('aria-expanded', 'false');
+    const list = document.createElement('div'); list.className = 'combo-list'; list.setAttribute('role', 'listbox'); list.hidden = true;
+    const hint = document.createElement('p'); hint.className = 'combo-hint';
+    select.parentNode.insertBefore(box, select); box.append(input, list, select);
+    if (settings.hint) { box.after(hint); }
+    // La liste native est masquée (display: none) : la validation « obligatoire » reste faite côté serveur.
+    select.classList.add('combo-native'); select.tabIndex = -1; select.required = false;
+    // Le libellé du champ pointe vers la saisie : un clic dessus ouvre notre liste, jamais la liste native du navigateur.
+    if (select.id) {
+        input.id = select.id + '_search';
+        document.querySelectorAll('label[for="' + select.id + '"]').forEach(function (l) { l.htmlFor = input.id; });
+    }
+    const label = function (option) { return option.textContent.trim(); };
+    const current = function () { return select.value ? select.selectedOptions[0] : null; };
+    function sync() {
+        input.value = current() ? label(current()) : '';
+        hint.textContent = current() ? (current().dataset.description || '') : '';
+    }
+    function item(option) {
+        const row = document.createElement('div');
+        row.className = 'combo-item' + (option.value === select.value ? ' selected' : ''); row.setAttribute('role', 'option');
+        row.dataset.value = option.value;
+        const name = document.createElement('span'); name.textContent = label(option); row.appendChild(name);
+        if (option.dataset.description) {
+            row.title = option.dataset.description;
+            const small = document.createElement('small'); small.textContent = option.dataset.description; row.appendChild(small);
+        }
+        row.addEventListener('mousedown', function (event) { event.preventDefault(); choose(option); });
+        return row;
+    }
+    function render(text) {
+        list.replaceChildren();
+        const needle = settings.searchable ? sansAccent(text) : '';
+        let found = 0;
+        const groups = select.querySelectorAll('optgroup').length ? Array.from(select.querySelectorAll('optgroup')) : [null];
+        groups.forEach(function (group) {
+            const options = Array.from((group || select).querySelectorAll('option')).filter(function (o) {
+                const hay = sansAccent(label(o) + ' ' + (group ? group.label : ''));
+                // Sans tenir compte des espaces non plus : « 10000 » trouve « 10 000 UC ».
+                return o.value !== '' && (needle === '' || hay.includes(needle) || hay.replace(/\s+/g, '').includes(needle.replace(/\s+/g, '')));
+            });
+            if (!options.length) { return; }
+            if (group) { const title = document.createElement('div'); title.className = 'combo-group'; title.textContent = group.label; list.appendChild(title); }
+            options.forEach(function (o) { const row = item(o); if (group) { row.classList.add('in-group'); } list.appendChild(row); found++; });
+        });
+        if (!found) { const none = document.createElement('div'); none.className = 'combo-empty'; none.textContent = settings.empty; list.appendChild(none); }
+    }
+    // La liste s’ouvre toujours sous le champ : 340 px au plus, puis défilement (voir .combo-list).
+    function open() { render(input.readOnly || (current() && input.value === label(current())) ? '' : input.value); list.hidden = false; input.setAttribute('aria-expanded', 'true'); }
+    function close() { list.hidden = true; input.setAttribute('aria-expanded', 'false'); sync(); }
+    function choose(option) { select.value = option.value; select.dispatchEvent(new Event('change', {bubbles: true})); close(); input.blur(); }
+    // Ouverture uniquement sur une action de l’utilisateur : clic sur le champ ou son libellé, frappe, flèche bas.
+    // Jamais au simple focus : en revenant d’une autre fenêtre, le navigateur redonne le focus au champ
+    // et la liste se rouvrait toute seule.
+    input.addEventListener('click', open);
+    input.addEventListener('input', function () { render(input.value); list.hidden = false; input.setAttribute('aria-expanded', 'true'); });
+    input.addEventListener('blur', close);
+    // Clic dans la liste hors d’une ligne (titre de client, barre de défilement) : le focus reste dans la saisie.
+    list.addEventListener('mousedown', function (event) { event.preventDefault(); });
+    // Tout clic ou focus en dehors du champ ferme la liste (phase de capture : rien ne peut l’intercepter avant).
+    function outside(event) {
+        if (!list.hidden && !box.contains(event.target)) { close(); if (document.activeElement === input) { input.blur(); } }
+    }
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('focusin', outside, true);
+    // Changement de fenêtre ou d’onglet : la liste se ferme et ne se rouvre pas au retour.
+    window.addEventListener('blur', function () { if (!list.hidden) { close(); } });
+    input.addEventListener('keydown', function (event) {
+        if ('Escape' === event.key) { close(); input.blur(); }
+        if ('ArrowDown' === event.key && list.hidden) { event.preventDefault(); open(); }
+        if ('Enter' === event.key) {
+            event.preventDefault();
+            const first = list.querySelector('.combo-item');
+            if (first && !list.hidden) { choose(select.querySelector('option[value="' + first.dataset.value + '"]')); }
+        }
+    });
+    sync();
+}
+</script>

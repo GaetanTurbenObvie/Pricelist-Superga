@@ -15,7 +15,7 @@ abstract class CatalogRepository extends ServiceEntityRepository
     /**
      * @param list<string> $searchFields Propriétés Doctrine ou chemins relation.propriété définis côté serveur
      * @param array<string, mixed> $filters Valeurs préalablement vérifiées par le contrôleur
-     * @param list<string> $sort Propriétés texte de tri croissant (sans tenir compte des accents ni de la casse) ; vide = plus récents d’abord
+     * @param list<string> $sort Propriétés ou chemins relation.propriété de tri croissant (texte sans tenir compte des accents ni de la casse, nombres par valeur) ; vide = plus récents d’abord
      *
      * @return array{items: array, total: int, page: int, pages: int}
      */
@@ -24,29 +24,35 @@ abstract class CatalogRepository extends ServiceEntityRepository
         $qb = $this->createQueryBuilder('e');
         $joins = [];
         // Résoudre les chemins relation(.relation).propriété avec une seule jointure par relation, ex. produit.client.nomClient.
-        foreach ($searchFields as $key => $field) {
+        // Renvoie l'expression DQL et le type Doctrine de la propriété (texte, entier, décimal…).
+        $resolve = function (string $field) use ($qb, &$joins): array {
             $parts = explode('.', $field);
             $property = array_pop($parts);
             $alias = 'e';
+            $metadata = $this->getClassMetadata();
             foreach ($parts as $relation) {
                 $next = 'e' === $alias ? $relation : $alias.'_'.$relation;
                 if (!isset($joins[$next])) { $qb->leftJoin($alias.'.'.$relation, $next); $joins[$next] = true; }
+                $metadata = $this->getEntityManager()->getClassMetadata($metadata->getAssociationTargetClass($relation));
                 $alias = $next;
             }
-            $searchFields[$key] = $alias.'.'.$property;
+            return [$alias.'.'.$property, $metadata->hasField($property) ? $metadata->getTypeOfField($property) : null];
+        };
+        $types = [];
+        foreach ($searchFields as $key => $field) {
+            [$searchFields[$key], $types[$key]] = $resolve($field);
         }
         if ('' !== trim($query) && $searchFields) {
             $or = $qb->expr()->orX();
             $usesText = false;
             $numeric = str_replace(',', '.', trim($query));
-            foreach ($searchFields as $field) {
-                $name = str_starts_with($field, 'e.') ? substr($field, 2) : null;
-                $type = $name && $this->getClassMetadata()->hasField($name) ? $this->getClassMetadata()->getTypeOfField($name) : null;
-        // Une égalité numérique évite LOWER/LIKE sur les colonnes NUMERIC ou INTEGER de PostgreSQL.
+            foreach ($searchFields as $key => $field) {
+                $type = $types[$key];
+                // Une égalité numérique évite LOWER/LIKE sur les colonnes NUMERIC ou INTEGER de PostgreSQL.
                 if (in_array($type, ['integer', 'decimal'], true)) {
                     if (is_numeric($numeric) && ('decimal' === $type || ctype_digit($numeric))) {
-                        $or->add($field.' = :numeric_'.$name);
-                        $qb->setParameter('numeric_'.$name, $numeric);
+                        $or->add($field.' = :numeric_'.$key);
+                        $qb->setParameter('numeric_'.$key, $numeric);
                     }
                 } else {
                     // Sans tenir compte des accents ni de la casse : « etiquetage » trouve « Étiquetage ».
@@ -60,21 +66,14 @@ abstract class CatalogRepository extends ServiceEntityRepository
         foreach ($filters as $field => $value) {
             if (null !== $value && '' !== $value) {
                 // Chemin relation.champ : mêmes jointures que la recherche (ex. produit.client).
-                $parts = explode('.', $field);
-                $property = array_pop($parts);
-                $alias = 'e';
-                foreach ($parts as $relation) {
-                    $next = 'e' === $alias ? $relation : $alias.'_'.$relation;
-                    if (!isset($joins[$next])) { $qb->leftJoin($alias.'.'.$relation, $next); $joins[$next] = true; }
-                    $alias = $next;
-                }
                 $parameter = 'filter_'.str_replace('.', '_', $field);
-                $qb->andWhere($alias.'.'.$property.' = :'.$parameter)->setParameter($parameter, $value);
+                $qb->andWhere($resolve($field)[0].' = :'.$parameter)->setParameter($parameter, $value);
             }
         }
-        foreach ($sort as $i => $property) {
-            // Ordre alphabétique : « éco » se range avec « eco », « b » avec « B ».
-            $qb->addSelect('SANS_ACCENT(e.'.$property.') AS HIDDEN sort_'.$i)->addOrderBy('sort_'.$i, \SortDirection::Ascending);
+        foreach ($sort as $i => $field) {
+            // Ordre alphanumérique : « éco » se range avec « eco », « b » avec « B » ; les nombres par valeur (5 000 avant 10 000).
+            [$expression, $type] = $resolve($field);
+            $qb->addSelect((in_array($type, ['integer', 'decimal'], true) ? $expression : 'SANS_ACCENT('.$expression.')').' AS HIDDEN sort_'.$i)->addOrderBy('sort_'.$i, \SortDirection::Ascending);
         }
         // Départage stable pour la pagination ; seul ordre quand aucun tri n'est défini.
         $qb->addOrderBy('e.id', $sort ? \SortDirection::Ascending : \SortDirection::Descending);

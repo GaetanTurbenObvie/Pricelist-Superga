@@ -4,15 +4,19 @@ namespace App\Entity;
 
 use App\Repository\ConfigurationProductionRepository;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * Déclinaison de fabrication d’un produit : type d’OF et pallier.
  * Le site, les unités et le pourcentage de pertes sont portés par le pallier.
- * Une configuration peut porter plusieurs combinaisons tarifaires et leurs versions.
+ * Un produit peut avoir plusieurs configurations (autre type d’OF, autre pallier), chacune avec sa price list,
+ * mais jamais deux configurations identiques : même produit, même type d’OF et même pallier sont refusés.
  */
 #[ORM\Entity(repositoryClass: ConfigurationProductionRepository::class)]
 #[ORM\Table(name: 'configuration_production')]
+#[ORM\UniqueConstraint(name: 'uniq_configuration', columns: ['produit', 'type_of', 'pallier_production'])]
+#[UniqueEntity(fields: ['produit', 'typeOf', 'pallierProduction'], errorPath: 'pallierProduction', message: 'Cette configuration existe déjà pour ce produit (même type d’OF et même pallier). Modifiez la configuration existante.')]
 class ConfigurationProduction
 {
     #[ORM\Id]

@@ -4,7 +4,7 @@ namespace App\Tests\Integration;
 
 use App\Entity\{Client, PriceList, Produit, ProduitAmalgame};
 use App\Enum\{ProductType, BusinessType};
-use App\Service\{PriceResolver, ProductDeletionManager, ProductAmalgameManager, ReferenceManager};
+use App\Service\{ProductDeletionManager, ProductAmalgameManager, ReferenceManager};
 use App\Repository\{PriceListRepository, ProduitAmalgameRepository};
 use App\Tests\Support\PostgresqlData;
 use Doctrine\DBAL\Exception\{UniqueConstraintViolationException, DriverException};
@@ -111,7 +111,7 @@ class BusinessRulesTest extends KernelTestCase
     {
         $this->em->clear();
         $pallier = $this->em->find(\App\Entity\PallierProduction::class, $this->data['pallier']->getId());
-        self::assertSame('Site démo', $pallier->getSiteProduction());
+        self::assertSame('Site démo', $pallier->getSiteProduction()->getLibelle());
         self::assertSame('UC', $pallier->getUniteConditionnement());
         self::assertSame('L', $pallier->getUniteFabrication());
         self::assertSame('3.0000', $pallier->getPourcentageDePertes());
@@ -129,20 +129,82 @@ class BusinessRulesTest extends KernelTestCase
         }
     }
 
-    /** Même site (casse et espaces ignorés), mêmes quantité, volume et unités : refusé, même avec d’autres pertes. */
+    /** Un produit peut avoir plusieurs configurations, mais pas deux fois le même type d’OF avec le même pallier. */
+    public function testDuplicateConfigurationIsRejectedButOtherPallierIsAllowed(): void
+    {
+        $validator = self::getContainer()->get('validator');
+        $copy = (new \App\Entity\ConfigurationProduction())->setProduit($this->data['a'])->setTypeOf($this->data['of'])->setPallierProduction($this->data['pallier']);
+        $violations = $validator->validate($copy);
+        self::assertCount(1, $violations);
+        self::assertSame('pallierProduction', $violations[0]->getPropertyPath());
+        self::assertStringContainsString('Cette configuration existe déjà', $violations[0]->getMessage());
+        self::assertCount(0, $validator->validate($this->data['configuration']), 'La configuration existante reste modifiable.');
+        // Même produit, autre pallier : une deuxième configuration est permise.
+        $bigger = (new \App\Entity\PallierProduction())->setSiteProduction($this->data['site'])->setQuantiteConditionnee(5000)->setUniteConditionnement('UC')->setVolumeFabrique('1250')->setUniteFabrication('L')->setPourcentageDePertes('2');
+        $this->em->persist($bigger); $this->em->flush();
+        self::assertCount(0, $validator->validate($copy->setPallierProduction($bigger)));
+        // La base refuse aussi le doublon si la validation est contournée.
+        $this->em->persist((new \App\Entity\ConfigurationProduction())->setProduit($this->data['a'])->setTypeOf($this->data['of'])->setPallierProduction($this->data['pallier']));
+        try {
+            $this->em->flush();
+            self::fail('La base doit refuser une configuration en double.');
+        } catch (UniqueConstraintViolationException $e) {
+            self::assertStringContainsString('uniq_configuration', $e->getMessage());
+        }
+    }
+
+    /** Même site, mêmes quantité, volume et unités : refusé, même avec d’autres pertes. */
     public function testIdenticalPallierIsRejectedButItselfCanBeSaved(): void
     {
         $validator = self::getContainer()->get('validator');
-        $copy = (new \App\Entity\PallierProduction())->setSiteProduction('  site   DÉMO ')->setQuantiteConditionnee(1000)->setUniteConditionnement('UC')->setVolumeFabrique('250')->setUniteFabrication('L')->setPourcentageDePertes('5');
-        self::assertSame('site DÉMO', $copy->getSiteProduction());
+        $copy = (new \App\Entity\PallierProduction())->setSiteProduction($this->data['site'])->setQuantiteConditionnee(1000)->setUniteConditionnement('UC')->setVolumeFabrique('250')->setUniteFabrication('L')->setPourcentageDePertes('3.0');
         $violations = $validator->validate($copy);
         self::assertCount(1, $violations);
         self::assertStringContainsString('Un pallier identique existe déjà', $violations[0]->getMessage());
-        // Un autre volume suffit à distinguer le pallier ; le pallier existant reste modifiable.
+        // Un autre % de pertes, une autre unité ou un autre volume suffit à distinguer le pallier ; le pallier existant reste modifiable.
+        self::assertCount(0, $validator->validate((clone $copy)->setPourcentageDePertes('2')));
+        self::assertCount(0, $validator->validate((clone $copy)->setUniteFabrication('KG')));
         self::assertCount(0, $validator->validate($copy->setVolumeFabrique('300')));
+        self::assertSame('Site démo · 1 000 UC · 300 L · 3 % pertes', (string) $copy);
         self::assertCount(0, $validator->validate($this->data['pallier']->setPourcentageDePertes('4')));
         // Les unités doivent venir des listes de l’application.
-        self::assertGreaterThan(0, count($validator->validate((new \App\Entity\PallierProduction())->setSiteProduction('Autre')->setQuantiteConditionnee(1)->setUniteConditionnement('litre')->setVolumeFabrique('1')->setUniteFabrication('litre')->setPourcentageDePertes('0'))));
+        self::assertGreaterThan(0, count($validator->validate((new \App\Entity\PallierProduction())->setSiteProduction($this->data['site'])->setQuantiteConditionnee(1)->setUniteConditionnement('litre')->setVolumeFabrique('1')->setUniteFabrication('litre')->setPourcentageDePertes('0'))));
+    }
+
+    /** Un site ne s’écrit qu’une fois : même libellé à la casse, aux accents ou aux espaces près refusé. */
+    public function testSiteLabelIsUniqueIgnoringCaseAccentsAndSpaces(): void
+    {
+        $validator = self::getContainer()->get('validator');
+        $copy = (new \App\Entity\Site())->setLibelle('  SITE   demo ');
+        self::assertSame('SITE demo', $copy->getLibelle());
+        $violations = $validator->validate($copy);
+        self::assertCount(1, $violations);
+        self::assertSame('Ce site existe déjà.', $violations[0]->getMessage());
+        self::assertCount(0, $validator->validate((new \App\Entity\Site())->setLibelle('Autre site démo')));
+        // Le site existant reste modifiable.
+        self::assertCount(0, $validator->validate($this->data['site']->setDescription('Modifié')));
+    }
+
+    /** Un site utilisé par un pallier ne peut pas être supprimé ; un site libre, si. */
+    public function testUsedSiteCannotBeDeleted(): void
+    {
+        $manager = self::getContainer()->get(ReferenceManager::class);
+        $free = (new \App\Entity\Site())->setLibelle('Site libre démo');
+        $this->em->persist($free); $this->em->flush();
+        $id = $free->getId();
+        $manager->delete($free);
+        self::assertNull($this->em->find(\App\Entity\Site::class, $id));
+        $this->expectException(\DomainException::class);
+        $manager->delete($this->data['site']);
+    }
+
+    /** Type de vente : unitaire par défaut, global possible ; le mode est conservé en base. */
+    public function testSaleTypeModeIsStored(): void
+    {
+        self::assertSame(\App\Enum\ModeTypeVente::Unitaire, $this->data['sale']->getMode());
+        $global = (new \App\Entity\TypeVenteProduit())->setLibelle('Réglage démo')->setMode(\App\Enum\ModeTypeVente::Global);
+        $this->em->persist($global); $this->em->flush(); $this->em->clear();
+        self::assertSame(\App\Enum\ModeTypeVente::Global, $this->em->find(\App\Entity\TypeVenteProduit::class, $global->getId())->getMode());
     }
 
     /** Liste des produits : recherche sur la référence, la désignation ou le nom du client, filtre par client. */
@@ -159,33 +221,50 @@ class BusinessRulesTest extends KernelTestCase
         self::assertSame(0, $repo->search('', $fields, ['client' => (string) $other->getId()], 1)['total']);
     }
 
+    private function sheetAt(string $date): array
+    {
+        return self::getContainer()->get(\App\Service\PriceSheets::class)->forConfiguration($this->data['configuration'], new \DateTimeImmutable($date));
+    }
+
+    /** Sprint 4 (proposition, slide 27) : un tarif futur ne remplace pas le tarif actif avant sa date. */
     public function testFuturePriceDoesNotReplaceCurrentPrice(): void
     {
-        $old = $this->price('2026-06-01', '0.35'); $this->price('2026-11-01', '0.38');
-        self::assertSame($old, self::getContainer()->get(PriceResolver::class)->getApplicablePrice($old, new \DateTimeImmutable('2026-10-07')));
+        $old = $this->price('2026-06-01', '0.35'); $new = $this->price('2026-11-01', '0.38');
+        $sheet = $this->sheetAt('2026-10-07');
+        self::assertSame([$old], $sheet['current']['prices']); self::assertSame([$new], $sheet['next']['prices']);
     }
 
+    /** À la date de début, le nouveau tarif devient applicable. */
     public function testExactStartDateMakesNewPriceApplicable(): void
     {
-        $old = $this->price('2026-06-01', '0.35'); $new = $this->price('2026-11-01', '0.38');
-        self::assertSame($new, self::getContainer()->get(PriceResolver::class)->getApplicablePrice($old, new \DateTimeImmutable('2026-11-01 23:59:59')));
+        $this->price('2026-06-01', '0.35'); $new = $this->price('2026-11-01', '0.38');
+        self::assertSame([$new], $this->sheetAt('2026-11-01')['current']['prices']);
     }
 
+    /** L’ancien tarif apparaît en historique, remplacé à la date du nouveau ; aucune date de fin n’est stockée. */
     public function testPreviousPriceBecomesHistorical(): void
     {
-        $old = $this->price('2026-06-01', '0.35'); $new = $this->price('2026-11-01', '0.38');
-        $resolver = self::getContainer()->get(PriceResolver::class); $date = new \DateTimeImmutable('2026-11-01');
-        self::assertSame('Historique', $resolver->getStatus($old, $date)); self::assertSame('Actif', $resolver->getStatus($new, $date));
-        self::assertSame([$new, $old], $resolver->getHistory($old));
+        $old = $this->price('2026-06-01', '0.35'); $this->price('2026-11-01', '0.38');
+        $previous = $this->sheetAt('2026-11-01')['previous'];
+        self::assertSame([$old], $previous[0]['prices']); self::assertSame('2026-11-01', $previous[0]['replacedOn']->format('Y-m-d'));
     }
 
     public function testNextPriceIsEarliestFutureVersion(): void
     {
-        $old = $this->price('2026-06-01', '0.35'); $next = $this->price('2026-11-01', '0.38'); $last = $this->price('2027-01-01', '0.41');
-        $resolver = self::getContainer()->get(PriceResolver::class);
-        self::assertSame($next, $resolver->getNextPrice($old, new \DateTimeImmutable('2026-10-07')));
-        self::assertSame($last, $resolver->getNextPrice($old, new \DateTimeImmutable('2026-11-01')));
-        self::assertNull($resolver->getNextPrice($old, new \DateTimeImmutable('2027-01-01')));
+        $this->price('2026-06-01', '0.35'); $next = $this->price('2026-11-01', '0.38'); $last = $this->price('2027-01-01', '0.41');
+        self::assertSame([$next], $this->sheetAt('2026-10-07')['next']['prices']);
+        self::assertSame([$last], $this->sheetAt('2026-11-01')['next']['prices']);
+        self::assertNull($this->sheetAt('2027-01-01')['next']);
+    }
+
+    /** Remplacer un tarif à venir : ses lignes sont supprimées avant la nouvelle saisie, le tarif en vigueur n’est pas touché. */
+    public function testFutureVersionCanBeDeletedBeforeReplacement(): void
+    {
+        $current = $this->price('2026-06-01', '0.35'); $this->price('2027-01-01', '0.41');
+        self::getContainer()->get(PriceListRepository::class)->deleteVersion($this->data['configuration'], new \DateTimeImmutable('2027-01-01'));
+        $this->em->clear();
+        $sheet = $this->sheetAt('2026-11-24');
+        self::assertNull($sheet['next']); self::assertSame($current->getId(), $sheet['current']['prices'][0]->getId());
     }
 
     /** Unicité de la combinaison configuration + type de vente à une date : validation serveur puis index uniq_price_combination. */
@@ -209,8 +288,10 @@ class BusinessRulesTest extends KernelTestCase
         $other = (new PriceList())->setConfigurationProduction($this->data['configuration'])->setTypeVenteProduit($sale)->setTarifUnitaire('0.20')->setDateDebutValidite(new \DateTimeImmutable('2026-09-01'));
         self::assertCount(0, self::getContainer()->get('validator')->validate($other));
         $this->em->persist($other); $this->em->flush();
-        $rows = self::getContainer()->get(PriceListRepository::class)->searchCombinations($this->data['a']->getReference(), 'active', 1, new \DateTimeImmutable('2026-10-07'));
-        self::assertSame(2, $rows['total']);
+        // Une seule configuration dans la liste des tarifs, avec un tarif de deux éléments.
+        $rows = self::getContainer()->get(PriceListRepository::class)->searchConfigurations($this->data['a']->getReference(), 'active', '', 1, new \DateTimeImmutable('2026-10-07'));
+        self::assertSame(1, $rows['total']);
+        self::assertCount(2, $this->sheetAt('2026-10-07')['current']['prices']);
     }
 
     public function testUsedReferenceCannotBeDeleted(): void
@@ -266,5 +347,30 @@ class BusinessRulesTest extends KernelTestCase
         $this->expectException(UniqueConstraintViolationException::class);
         $this->em->persist((new ProduitAmalgame())->setProduit($this->data['a'])->setProduitAmalgame($this->data['b']));
         $this->em->flush();
+    }
+
+    /** Fiche et liste des clients : « Tarifs » compte les price lists du client, pas les lignes de prix (éléments × versions). */
+    public function testClientCountsOnePriceListPerPricedConfiguration(): void
+    {
+        $other = (new \App\Entity\TypeVenteProduit())->setLibelle('Transport démo');
+        $this->em->persist($other); $this->em->flush();
+        foreach (['2026-03-01', '2027-01-01'] as $date) {
+            $this->price($date, '1.20');
+            $this->em->persist((new PriceList())->setConfigurationProduction($this->data['configuration'])->setTypeVenteProduit($other)->setTarifUnitaire('0.03')->setDateDebutValidite(new \DateTimeImmutable($date)));
+        }
+        $this->em->flush();
+        $counts = self::getContainer()->get(\App\Repository\ClientRepository::class)->businessCounts($this->data['client']);
+        self::assertSame(1, (int) $counts['tarifs']);
+    }
+
+    /** Tableau de bord : une configuration compte comme tarif actif dès que sa price list a un tarif en vigueur. */
+    public function testDashboardCountsConfigurationsWithPriceInForce(): void
+    {
+        $repo = self::getContainer()->get(PriceListRepository::class); $date = new \DateTimeImmutable('2026-10-07');
+        $before = $repo->countInForce($date);
+        $this->price('2027-01-01', '0.41');
+        self::assertSame($before, $repo->countInForce($date), 'Un tarif à venir ne compte pas.');
+        $this->price('2026-09-01', '0.35');
+        self::assertSame($before + 1, $repo->countInForce($date));
     }
 }

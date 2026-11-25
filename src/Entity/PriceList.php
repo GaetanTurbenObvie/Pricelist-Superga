@@ -61,7 +61,8 @@ class PriceList
 
     #[ORM\Column(name: 'tarif_unitaire', type: 'decimal', precision: 14, scale: 6, nullable: false)]
     #[Assert\NotBlank]
-    #[Assert\PositiveOrZero]
+    // Un élément du prix à 0 € n’a pas de sens : on ne le met pas dans le tarif.
+    #[Assert\Positive(message: 'Le montant doit être supérieur à 0.')]
     // Doctrine conserve les NUMERIC en chaînes pour éviter les approximations des nombres flottants.
     private ?string $tarifUnitaire = '0';
 

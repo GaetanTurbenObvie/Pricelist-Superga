@@ -45,76 +45,11 @@
 </script>
 {% endif %}
 {% if kind == 'configurations' %}
+{% include 'shared/combo.html.twig' %}
 <script>
-function sansAccent(text) { return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); } // « etiquetage » trouve « Étiquetage »
-// Listes déroulantes enrichies de la configuration :
-// - Produit : on tape pour filtrer (référence, désignation ou client), produits groupés par client ;
-// - Type d’OF : la description du référentiel s’affiche sous chaque type (et en info-bulle au survol).
-function combo(select, settings) {
-    if (!select) { return; }
-    const box = document.createElement('div'); box.className = 'combo';
-    const input = document.createElement('input');
-    input.type = 'text'; input.className = 'combo-input'; input.autocomplete = 'off';
-    input.placeholder = settings.placeholder; input.readOnly = !settings.searchable;
-    input.setAttribute('role', 'combobox'); input.setAttribute('aria-expanded', 'false');
-    const list = document.createElement('div'); list.className = 'combo-list'; list.setAttribute('role', 'listbox'); list.hidden = true;
-    const hint = document.createElement('p'); hint.className = 'combo-hint';
-    select.parentNode.insertBefore(box, select); box.append(input, list, select);
-    if (settings.hint) { box.after(hint); }
-    // La liste native est masquée : la validation « obligatoire » reste faite côté serveur.
-    select.classList.add('combo-native'); select.tabIndex = -1; select.required = false;
-    const label = function (option) { return option.textContent.trim(); };
-    const current = function () { return select.value ? select.selectedOptions[0] : null; };
-    function sync() {
-        input.value = current() ? label(current()) : '';
-        hint.textContent = current() ? (current().dataset.description || '') : '';
-    }
-    function item(option) {
-        const row = document.createElement('div');
-        row.className = 'combo-item' + (option.value === select.value ? ' selected' : ''); row.setAttribute('role', 'option');
-        row.dataset.value = option.value;
-        const name = document.createElement('span'); name.textContent = label(option); row.appendChild(name);
-        if (option.dataset.description) {
-            row.title = option.dataset.description;
-            const small = document.createElement('small'); small.textContent = option.dataset.description; row.appendChild(small);
-        }
-        row.addEventListener('mousedown', function (event) { event.preventDefault(); choose(option); });
-        return row;
-    }
-    function render(text) {
-        list.replaceChildren();
-        const needle = settings.searchable ? sansAccent(text) : '';
-        let found = 0;
-        const groups = select.querySelectorAll('optgroup').length ? Array.from(select.querySelectorAll('optgroup')) : [null];
-        groups.forEach(function (group) {
-            const options = Array.from((group || select).querySelectorAll('option')).filter(function (o) {
-                return o.value !== '' && (needle === '' || sansAccent(label(o) + ' ' + (group ? group.label : '')).includes(needle));
-            });
-            if (!options.length) { return; }
-            if (group) { const title = document.createElement('div'); title.className = 'combo-group'; title.textContent = group.label; list.appendChild(title); }
-            options.forEach(function (o) { const row = item(o); if (group) { row.classList.add('in-group'); } list.appendChild(row); found++; });
-        });
-        if (!found) { const none = document.createElement('div'); none.className = 'combo-empty'; none.textContent = settings.empty; list.appendChild(none); }
-    }
-    function open() { render(input.readOnly || (current() && input.value === label(current())) ? '' : input.value); list.hidden = false; input.setAttribute('aria-expanded', 'true'); }
-    function close() { list.hidden = true; input.setAttribute('aria-expanded', 'false'); sync(); }
-    function choose(option) { select.value = option.value; select.dispatchEvent(new Event('change', {bubbles: true})); close(); input.blur(); }
-    input.addEventListener('focus', open);
-    input.addEventListener('click', open);
-    input.addEventListener('input', function () { render(input.value); list.hidden = false; });
-    input.addEventListener('blur', close);
-    input.addEventListener('keydown', function (event) {
-        if ('Escape' === event.key) { input.blur(); }
-        if ('Enter' === event.key) {
-            event.preventDefault();
-            const first = list.querySelector('.combo-item');
-            if (first) { choose(select.querySelector('option[value="' + first.dataset.value + '"]')); }
-        }
-    });
-    sync();
-}
 combo(document.getElementById('configuration_production_produit'), {searchable: true, placeholder: 'Rechercher un produit (référence, désignation ou client)…', empty: 'Aucun produit trouvé.'});
-combo(document.getElementById('configuration_production_typeOf'), {searchable: false, hint: true, placeholder: 'Choisir…', empty: 'Aucun type d’OF : ajoutez-en dans les référentiels.'});
+combo(document.getElementById('configuration_production_typeOf'), {searchable: true, hint: true, placeholder: 'Rechercher un type d’OF…', empty: 'Aucun type d’OF trouvé.'});
+combo(document.getElementById('configuration_production_pallierProduction'), {searchable: true, placeholder: 'Rechercher un pallier (site, quantité, unité)…', empty: 'Aucun pallier trouvé.'});
 </script>
 {% endif %}
 {% if kind == 'products' %}

@@ -2,15 +2,16 @@
 
 namespace App\Entity;
 
-use App\Enum\{ProductType, BusinessType};
+use App\Enum\ModeTypeVente;
 use App\Repository\TypeVenteProduitRepository;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 
 /**
- * Type de vente entrant dans l’identité d’une combinaison tarifaire.
- * Référentiel administrable ; ReferenceManager refuse la suppression d’une valeur utilisée.
+ * Type de vente : un élément qui constitue le prix de vente (fabrication, conditionnement, contrôle AC, transport…).
+ * Liste ouverte, alimentée librement dans les référentiels ; chaque type est unitaire ou global.
+ * Un tarif associe une configuration à un type de vente ; ReferenceManager refuse la suppression d’une valeur utilisée.
  */
 #[ORM\Entity(repositoryClass: TypeVenteProduitRepository::class)]
 #[ORM\Table(name: 'type_vente_produit')]
@@ -51,6 +52,20 @@ class TypeVenteProduit
     public function setDescription(?string $value): self
     {
         $this->description = $value;
+        return $this;
+    }
+
+    #[ORM\Column(name: 'mode', type: 'string', length: 20, nullable: false, enumType: ModeTypeVente::class, options: ['default' => 'Unitaire'])]
+    #[Assert\NotNull(message: 'Choisissez si ce type est unitaire ou global.')]
+    private ?ModeTypeVente $mode = ModeTypeVente::Unitaire;
+
+    public function getMode(): ?ModeTypeVente
+    {
+        return $this->mode;
+    }
+    public function setMode(?ModeTypeVente $value): self
+    {
+        $this->mode = $value;
         return $this;
     }
 

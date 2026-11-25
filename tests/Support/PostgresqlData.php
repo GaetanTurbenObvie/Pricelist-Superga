@@ -2,7 +2,7 @@
 
 namespace App\Tests\Support;
 
-use App\Entity\{Client, Produit, TypeOf, PallierProduction, ConfigurationProduction, TypeVenteProduit, PriceList};
+use App\Entity\{Client, Produit, TypeOf, Site, PallierProduction, ConfigurationProduction, TypeVenteProduit, PriceList};
 use App\Enum\{ProductType, BusinessType};
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\DBAL\Exception\ConnectionException;
@@ -25,13 +25,14 @@ trait PostgresqlData
         $this->em->getConnection()->beginTransaction();
         $client = (new Client())->setNomClient('Client démo test')->setAdresseSiegeClient('Paris');
         $of = (new TypeOf())->setLibelle('Conditionnement démo');
-        $pallier = (new PallierProduction())->setSiteProduction('Site démo')->setQuantiteConditionnee(1000)->setUniteConditionnement('UC')->setVolumeFabrique('250')->setUniteFabrication('L')->setPourcentageDePertes('3');
+        $site = (new Site())->setLibelle('Site démo');
+        $pallier = (new PallierProduction())->setSiteProduction($site)->setQuantiteConditionnee(1000)->setUniteConditionnement('UC')->setVolumeFabrique('250')->setUniteFabrication('L')->setPourcentageDePertes('3');
         $sale = (new TypeVenteProduit())->setLibelle('Produit fini démo');
         $prefix = 'TEST-'.bin2hex(random_bytes(5));
         $a = (new Produit())->setReference($prefix.'-A')->setDesignation('Gel douche démo')->setClient($client)->setTypeProduit(ProductType::Soin)->setTypeBusiness(BusinessType::FullService)->setTolerancePlusMoins('0.5');
         $b = (new Produit())->setReference($prefix.'-B')->setDesignation('Shampoing démo')->setClient($client)->setTypeProduit(ProductType::Soin)->setTypeBusiness(BusinessType::ContractManufacturing);
         $configuration = (new ConfigurationProduction())->setProduit($a)->setTypeOf($of)->setPallierProduction($pallier);
-        $this->data = compact('client', 'of', 'pallier', 'sale', 'a', 'b', 'configuration');
+        $this->data = compact('client', 'of', 'site', 'pallier', 'sale', 'a', 'b', 'configuration');
         foreach ($this->data as $entity) { $this->em->persist($entity); }
         $this->em->flush();
     }

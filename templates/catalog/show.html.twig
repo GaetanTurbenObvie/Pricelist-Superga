@@ -40,6 +40,30 @@
 {% endif %}
 </dl>
 </section>
+{% if sheet %}
+<section class="card">
+<div class="card-heading"><h2>Price list</h2><a href="{{ path('prices_configuration', {id: item.id}) }}">Voir la price list ›</a></div>
+{% if sheet.current %}
+<div class="table-wrap">
+<table>
+<thead><tr><th>Élément du prix</th><th>Mode</th><th>Montant</th></tr></thead>
+<tbody>
+{% for line in sheet.current.lines %}
+<tr><td>{{ line.price.typeVenteProduit }}</td><td>{{ line.global ? 'Global' : 'Unitaire' }}</td>
+<td class="amount">{% if not line.global %}{{ line.price.tarifUnitaire|price_amount }} €{% else %}{{ line.price.tarifUnitaire|price_amount }} €<small class="context">réparti sur {{ sheet.current.quantity|number_fr }} UC, soit {{ line.perUnit|price_amount }} € par unité</small>{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+<tfoot><tr class="total-row"><td colspan="2">Prix de vente unitaire, depuis le {{ sheet.current.date|date('d/m/Y') }}</td><td class="amount">{{ sheet.current.total is not null ? sheet.current.total|price_amount ~ ' €' : '—' }}</td></tr></tfoot>
+</table>
+</div>
+{% elseif sheet.latest %}
+<p class="context">Aucun tarif en vigueur : le premier commence le {{ sheet.next.date|date('d/m/Y') }}.</p>
+{% else %}
+<p class="context">Aucun tarif pour cette configuration.</p>
+<a class="button" href="{{ path('prices_new', {configuration: item.id}) }}">{{ ui.icon('plus') }}Créer la price list</a>
+{% endif %}
+</section>
+{% endif %}
 {% if kind == 'clients' %}
 <section class="card">
 <h2>Produits associés ({{ products|length }})</h2>

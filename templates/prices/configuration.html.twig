@@ -1,0 +1,76 @@
+{# Price list d’une configuration : tarif en vigueur (prix de vente et détail), tarifs à venir, tarifs précédents.
+   Un tarif est une version complète datée ; il reste appliqué jusqu’au début du suivant.
+   Un élément global affiche son montant global ; il entre dans le prix réparti sur la quantité du pallier. #}
+{% extends 'base.html.twig' %}
+{% import 'shared/icons.html.twig' as ui %}
+{% set config = sheet.configuration %}
+{% block title %}{{ config.produit.reference }} · Tarifs · Web Price List{% endblock %}
+
+{% macro version_table(version) %}
+<div class="table-wrap">
+<table>
+<thead><tr><th>Élément du prix</th><th>Mode</th><th>Montant</th></tr></thead>
+<tbody>
+{% for line in version.lines %}
+<tr><td>{{ line.price.typeVenteProduit }}</td><td>{{ line.global ? 'Global' : 'Unitaire' }}</td>
+<td class="amount">{% if not line.global %}{{ line.price.tarifUnitaire|price_amount }} €{% else %}{{ line.price.tarifUnitaire|price_amount }} €<small class="context">réparti sur {{ version.quantity|number_fr }} UC, soit {{ line.perUnit|price_amount }} € par unité</small>{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+<tfoot><tr class="total-row"><td colspan="2">Prix de vente unitaire</td><td class="amount">{{ version.total is not null ? version.total|price_amount ~ ' €' : '—' }}</td></tr></tfoot>
+</table>
+</div>
+{% endmacro %}
+
+{% block body %}
+<header class="page-heading">
+<div><h1>{{ config.produit.reference }}</h1><p>{{ config.produit.designation }} — {{ config.produit.client }}</p>
+{# Configuration de la price list, sous le titre (elle était coincée entre l’en-tête et le premier bloc). #}
+<p class="heading-detail">{{ config.typeOf }} · {{ config.pallierProduction }}</p></div>
+<div class="actions">
+<a class="button secondary" href="{{ path('prices') }}">{{ ui.icon('arrow') }}Tarifs</a>
+<a class="button" href="{{ path('prices_new', {configuration: config.id}) }}">{{ ui.icon(sheet.latest ? 'plus' : 'edit') }}{{ sheet.latest ? 'Programmer un tarif' : 'Créer la price list' }}</a>
+</div>
+</header>
+
+<section class="card">
+{% if sheet.current %}
+<h2>Tarif en vigueur depuis le {{ sheet.current.date|date('d/m/Y') }}</h2>
+{{ _self.version_table(sheet.current) }}
+{% else %}
+<h2>Tarif en vigueur</h2>
+<p class="context">Aucun tarif en vigueur{{ sheet.next ? ' : le premier tarif commence le ' ~ sheet.next.date|date('d/m/Y') ~ '.' : '.' }}</p>
+{% endif %}
+</section>
+
+{% for version in sheet.upcoming %}
+<section class="card">
+<div class="card-heading"><h2>{{ loop.first ? 'Prochain tarif' : 'Tarif programmé' }} au {{ version.date|date('d/m/Y') }}</h2>
+<a class="button small secondary" href="{{ path('prices_upcoming_edit', {id: config.id, date: version.date|date('Y-m-d')}) }}">{{ ui.icon('edit') }}Modifier</a></div>
+{% if loop.first and sheet.nextDifference is not null %}<p class="context">Prix de vente unitaire : {{ sheet.current.total|price_amount }} € → {{ version.total|price_amount }} € ({{ sheet.nextDifference >= 0 ? '+' : '' }}{{ sheet.nextDifference|price_amount }} €)</p>{% endif %}
+{{ _self.version_table(version) }}
+</section>
+{% endfor %}
+
+{% if sheet.previous %}
+{# Replié par défaut : l’historique se consulte à la demande. #}
+<section class="card">
+<details class="price-history">
+<summary><h2>Tarifs précédents</h2><span class="context">{{ sheet.previous|length }} tarif(s) · afficher</span></summary>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Période</th><th>Prix de vente unitaire</th><th>Détail</th></tr></thead>
+<tbody>
+{% for version in sheet.previous %}
+<tr>
+<td>Du {{ version.date|date('d/m/Y') }}, remplacé le {{ version.replacedOn|date('d/m/Y') }}</td>
+<td class="amount">{{ version.total is not null ? version.total|price_amount ~ ' €' : '—' }}</td>
+<td>{% for price in version.prices %}{{ price.typeVenteProduit }} : {{ price.tarifUnitaire|price_amount }} €{{ not loop.last ? ' · ' : '' }}{% endfor %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</details>
+</section>
+{% endif %}
+{% endblock %}

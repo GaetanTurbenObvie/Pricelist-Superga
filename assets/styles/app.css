@@ -52,6 +52,8 @@ main { margin-left: 270px; padding: 64px 20px 35px; }
 h1 { margin: 0; font-size: 33px; font-weight: 650; line-height: 1.25; letter-spacing: -.7px; }
 h2 { font-size: 19px; margin: 0 0 18px; font-weight: 650; }
 p { margin: 5px 0 0; color: var(--muted); font-size: 18px; }
+/* Précision sous le sous-titre d’une page (ex. configuration d’une price list). */
+.page-heading .heading-detail { font-size: 14px; margin-top: 4px; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 11px; padding: 12px 20px; min-height: 45px; color: white; background: linear-gradient(110deg,#007ca2,#008dac); border: 1px solid #0086a8; border-radius: 6px; cursor: pointer; font-weight: 600; white-space: nowrap; }
 .button:hover { background: var(--dark-teal); text-decoration: none; }
 .secondary { color: #0076ad; background: white; border-color: #73b7dc; }
@@ -211,8 +213,11 @@ td.check-cell { width: 90px; text-align: center; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
 /* Liste déroulante avec recherche (choix du produit d’une configuration). */
 .combo { position: relative; }
-.combo-native { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+/* Liste native cachée pour de bon : invisible mais focusable, le navigateur ouvrait parfois sa propre liste. Elle reste envoyée avec le formulaire. */
+.combo-native { display: none; }
 .combo-input { padding-right: 38px; background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23405d82' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 14px center; }
+/* Le cadre de page coupe ce qui dépasse (coins arrondis) : pas sur les formulaires à listes de recherche. */
+.workspace:has(.combo) { overflow: visible; }
 .combo-list { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); max-height: 340px; overflow-y: auto; background: white; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 14px 34px #10253a26; padding: 6px 0; }
 .combo-group { padding: 8px 14px 4px; font-weight: 700; font-size: 13px; color: var(--ink); }
 .combo-item { padding: 8px 14px; cursor: pointer; color: #23364b; }
@@ -230,3 +235,20 @@ td.check-cell { width: 90px; text-align: center; }
 .pallier-info-grid dt { font-size: 13px; color: #5f6f81; margin-bottom: 4px; }
 .pallier-info-grid dd { margin: 0; font-weight: 600; color: var(--ink); }
 @media(max-width:700px) { .pallier-info-grid { grid-template-columns: 1fr 1fr; } }
+/* Price list : ligne de total sous les éléments du prix, et saisie ligne par ligne. */
+tfoot .total-row td { background: #f5f8fa; font-weight: 700; color: var(--ink); border-top: 2px solid var(--border); border-bottom: 0; }
+/* La liste de recherche du type de vente dépasse du tableau des éléments : ne pas la couper. */
+.lines-wrap { overflow: visible; }
+.price-lines td { padding: 10px 12px; }
+.price-lines td:first-child { width: 55%; }
+.price-lines select, .price-lines input { width: 100%; }
+.price-lines .form-error, .price-lines ul { margin: 6px 0 0; }
+/* Ajout d'un élément du prix : juste sous les lignes saisies. */
+tfoot .add-line-row td { padding: 10px 12px; border-bottom: 0; background: white; }
+/* Tarifs précédents repliés : en-tête cliquable. */
+details.price-history > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; }
+details.price-history > summary::-webkit-details-marker { display: none; }
+details.price-history > summary h2 { margin: 0; }
+details.price-history > summary .context::after { content: " ▾"; }
+details.price-history[open] > summary .context::after { content: " ▴"; }
+details.price-history[open] > summary { margin-bottom: 16px; }

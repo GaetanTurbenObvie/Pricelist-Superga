@@ -1,4 +1,5 @@
-{# Une ligne par combinaison ; current et next sont résolus indépendamment du représentant price. #}
+{# Liste des tarifs : une ligne par configuration tarifée (sa price list), avec le prix de vente unitaire
+   du tarif en vigueur et le prochain tarif. Même comportement que les autres listes (recherche à la saisie, Filtres). #}
 {% extends 'base.html.twig' %}
 {% import 'shared/icons.html.twig' as ui %}
 {% block title %}Tarifs · Web Price List{% endblock %}
@@ -6,67 +7,78 @@
 <header class="page-heading">
 <div>
 <h1>Tarifs</h1>
-<p>Tarifs actuels et futurs</p>
+<p>Price lists actuelles et futures, par configuration</p>
 </div>
 <a class="button" href="{{ path('prices_new') }}">{{ ui.icon('plus') }}Nouveau tarif</a>
 </header>
 <section class="card">
 <form method="get" class="filters" role="search">
-<label class="search-field"><span class="sr-only">Recherche</span>{{ ui.icon('search') }}<input name="q" type="search" value="{{ app.request.query.get('q') }}" placeholder="Référence ou désignation">
+<label class="search-field"><span class="sr-only">Recherche</span>{{ ui.icon('search') }}<input name="q" type="search" value="{{ app.request.query.get('q') }}" placeholder="Rechercher par référence, désignation ou client…">
 </label>
-<details class="filter-controls"><summary>{{ ui.icon('filter') }}Filtres</summary><div class="filter-fields"><label>Tarifs<select name="status">
+{% set activeFilters = ['status', 'client']|filter(f => app.request.query.get(f)) %}
+<button type="button" class="filter-toggle" aria-expanded="{{ activeFilters ? 'true' : 'false' }}" aria-controls="filter-fields">{{ ui.icon('filter') }}Filtres{% if activeFilters %}<span class="filter-count" title="Filtres actifs">{{ activeFilters|length }}</span>{% endif %}</button>
+{% include 'shared/live_search.html.twig' %}
+<div class="filter-fields" id="filter-fields" {{ activeFilters ? '' : 'hidden' }}>
+<label>Client<select name="client">
 <option value="">Tous</option>
-<option value="active" {{ app.request.query.get('status') == 'active' ? 'selected' : '' }}>Avec tarif actif</option>
+{% for client in clients %}
+<option value="{{ client.id }}" {{ app.request.query.get('client') == client.id ? 'selected' : '' }}>{{ client }}</option>
+{% endfor %}
+</select>
+</label>
+<label>Tarifs<select name="status">
+<option value="">Tous</option>
+<option value="active" {{ app.request.query.get('status') == 'active' ? 'selected' : '' }}>Avec tarif en vigueur</option>
 <option value="future" {{ app.request.query.get('status') == 'future' ? 'selected' : '' }}>Avec tarif à venir</option>
 </select>
 </label>
-</div></details><button class="button secondary">{{ ui.icon('search') }}Rechercher</button>
-<a class="button secondary" href="{{ path('prices') }}">Réinitialiser</a>
+</div>
+{% include 'shared/filter_toggle.html.twig' %}
 </form>
+<div id="list-results">
 <div class="table-wrap">
 <table>
 <thead>
 <tr>
 <th>Référence</th>
 <th>Désignation</th>
+<th>Client</th>
 <th>Type d’OF</th>
-<th>Type de vente</th>
-<th>Tarif actuel</th>
+<th>Pallier de production</th>
+<th>Éléments du prix</th>
+<th>Prix de vente actuel</th>
 <th>Depuis</th>
 <th>Prochain tarif</th>
 <th>Actions</th>
 </tr>
 </thead>
 <tbody>
-{% for row in items %}{% set price = row.price %}{% set config = price.configurationProduction %}
+{% for config in items %}{% set sheet = sheets[config.id] %}{% set shown = sheet.current ?? sheet.next %}
 <tr>
-<td>{{ config.produit.reference }}</td>
-<td>{{ config.produit.designation }}<small class="context">{{ config.pallierProduction }}</small>
-</td>
+<td><a class="primary-link" href="{{ path('prices_configuration', {id:config.id}) }}">{{ config.produit.reference }}</a></td>
+<td>{{ config.produit.designation }}</td>
+<td>{{ config.produit.client }}</td>
 <td>{{ config.typeOf }}</td>
-<td>{{ price.typeVenteProduit }}</td>
-<td class="amount">{{ row.current ? row.current.tarifUnitaire|price_amount ~ ' €' : '—' }}</td>
-<td>{{ row.current ? row.current.dateDebutValidite|date('d/m/Y') : '—' }}</td>
-<td>{{ row.next ? row.next.tarifUnitaire|price_amount ~ ' €' : '—' }}{% if row.next %}
-<small class="context">{{ row.next.dateDebutValidite|date('d/m/Y') }}</small>
-{% endif %}
-</td>
+<td>{{ config.pallierProduction }}</td>
+<td>{{ shown ? shown.prices|map(p => p.typeVenteProduit.libelle)|join(', ') : '—' }}</td>
+<td class="amount">{{ sheet.current and sheet.current.total is not null ? sheet.current.total|price_amount ~ ' €' : '—' }}</td>
+<td>{{ sheet.current ? sheet.current.date|date('d/m/Y') : '—' }}</td>
+<td>{% if sheet.next %}{{ sheet.next.total is not null ? sheet.next.total|price_amount ~ ' €' : '—' }}<small class="context">au {{ sheet.next.date|date('d/m/Y') }}</small>{% else %}—{% endif %}</td>
 <td>
-<div class="price-actions">
-<a class="button small secondary" href="{{ path('prices_history',{id:price.id}) }}">{{ ui.icon('eye') }}Voir l’historique</a>
-<a class="button small" href="{{ path('prices_new',{combination:price.id}) }}">Nouveau tarif</a>
+<div class="actions">
+<a class="button small secondary" href="{{ path('prices_configuration', {id:config.id}) }}">{{ ui.icon('eye') }}Voir</a>
 </div>
 </td>
 </tr>
 {% else %}
 <tr>
-<td colspan="8" class="empty">Aucun tarif.</td>
+<td colspan="10" class="empty">Aucun tarif.</td>
 </tr>
 {% endfor %}
 </tbody>
 </table>
 </div>
 {% include 'shared/pagination.html.twig' %}
+</div>
 </section>
 {% endblock %}
-

@@ -109,7 +109,7 @@ class CatalogController extends AbstractController
         if ($entity instanceof \App\Entity\ConfigurationProduction) {
             $number = fn ($v) => rtrim(rtrim(number_format((float) $v, 4, ',', ' '), '0'), ',');
             foreach ($this->em->getRepository(\App\Entity\PallierProduction::class)->findAll() as $p) {
-                $palliers[$p->getId()] = ['site' => $p->getSiteProduction(), 'quantite' => $number($p->getQuantiteConditionnee()).' '.$p->getUniteConditionnement(),
+                $palliers[$p->getId()] = ['site' => (string) $p->getSiteProduction(),'quantite' => $number($p->getQuantiteConditionnee()).' '.$p->getUniteConditionnement(),
                     'volume' => $number($p->getVolumeFabrique()).' '.$p->getUniteFabrication(), 'pertes' => number_format((float) $p->getPourcentageDePertes(), 1, ',', ' ').' %'];
             }
         }
@@ -119,15 +119,17 @@ class CatalogController extends AbstractController
     #[Route('/products/{id}', name: 'products_show', defaults: ['kind' => 'products'], requirements: ['id' => '\d+'], methods: ['GET'])]
     #[Route('/clients/{id}', name: 'clients_show', defaults: ['kind' => 'clients'], requirements: ['id' => '\d+'], methods: ['GET'])]
     #[Route('/configurations/{id}', name: 'configurations_show', defaults: ['kind' => 'configurations'], requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function show(string $kind, int $id, ProduitAmalgameRepository $relations): Response
+    public function show(string $kind, int $id, ProduitAmalgameRepository $relations, \App\Service\PriceSheets $sheets, \App\Service\SprintScope $scope): Response
     {
         $entity = $this->find($kind, $id);
         if ($entity instanceof Produit) {
-            // Maquette 03 bis : consultation avec la liste des produits amalgamés, en lecture.
+            // Maquette 04 : consultation avec la liste des produits amalgamés, en lecture.
             return $this->render('products/show.html.twig', ['item' => $entity, 'amalgames' => $relations->amalgamatedWith($entity)]);
         }
         $products = 'clients' === $kind ? $this->catalog->repository('products')->findBy(['client' => $entity], ['reference' => 'ASC']) : [];
-        return $this->render('catalog/show.html.twig', $this->catalog->definition($kind) + ['item' => $entity, 'products' => $products, 'heading' => 'configurations' === $kind ? 'Configuration de production' : (string) $entity]);
+        // À partir du sprint 4 : la configuration affiche sa price list (point sprint 2 : « ils sont où mes prix ? »).
+        $sheet = $entity instanceof \App\Entity\ConfigurationProduction && $scope->isAvailable('prices') ? $sheets->forConfiguration($entity) : null;
+        return $this->render('catalog/show.html.twig', $this->catalog->definition($kind) + ['item' => $entity, 'products' => $products, 'sheet' => $sheet, 'heading' => 'configurations' === $kind ? 'Configuration de production' : (string) $entity]);
     }
 
     #[Route('/references/{kind}/{id}/delete', name: 'reference_delete', requirements: ['id' => '\d+'], methods: ['POST'])]

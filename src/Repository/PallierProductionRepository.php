@@ -17,21 +17,25 @@ class PallierProductionRepository extends CatalogRepository
     }
 
     /**
-     * Palliers identiques pour UniqueEntity : site comparé sans casse ni espaces superflus,
-     * autres caractéristiques à l’identique (le volume est comparé numériquement par PostgreSQL).
+     * Palliers identiques pour UniqueEntity : même site du référentiel et mêmes caractéristiques
+     * et même % de pertes (volume et pertes comparés numériquement par PostgreSQL).
      *
-     * @param array{siteProduction: string, quantiteConditionnee: ?int, uniteConditionnement: string, volumeFabrique: ?string, uniteFabrication: string} $criteria
+     * @param array{siteProduction: ?\App\Entity\Site, quantiteConditionnee: ?int, uniteConditionnement: string, volumeFabrique: ?string, uniteFabrication: string, pourcentageDePertes: ?string} $criteria
      *
      * @return list<PallierProduction>
      */
     public function findIdentical(array $criteria): array
     {
+        if (null === $criteria['siteProduction']) {
+            return []; // Site manquant : signalé par NotNull, pas comme doublon.
+        }
         return $this->createQueryBuilder('p')
-            ->where('LOWER(TRIM(p.siteProduction)) = :site')->setParameter('site', mb_strtolower(trim((string) $criteria['siteProduction'])))
+            ->where('p.siteProduction = :site')->setParameter('site', $criteria['siteProduction'])
             ->andWhere('p.quantiteConditionnee = :quantite')->setParameter('quantite', $criteria['quantiteConditionnee'])
             ->andWhere('p.uniteConditionnement = :uniteConditionnement')->setParameter('uniteConditionnement', $criteria['uniteConditionnement'])
             ->andWhere('p.volumeFabrique = :volume')->setParameter('volume', $criteria['volumeFabrique'])
             ->andWhere('p.uniteFabrication = :uniteFabrication')->setParameter('uniteFabrication', $criteria['uniteFabrication'])
+            ->andWhere('p.pourcentageDePertes = :pertes')->setParameter('pertes', $criteria['pourcentageDePertes'])
             ->getQuery()->getResult();
     }
 }

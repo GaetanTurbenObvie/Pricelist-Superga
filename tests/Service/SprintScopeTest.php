@@ -11,7 +11,7 @@ final class SprintScopeTest extends KernelTestCase
     {
         foreach (range(1, 5) as $current) {
             $scope = new SprintScope($current);
-            foreach (['home' => 1, 'products_amalgames' => 2, 'clients_new' => 2, 'configurations_delete' => 3, 'reference_delete' => 3, 'prices_history' => 4, 'dashboard' => 5] as $route => $required) {
+            foreach (['home' => 1, 'products_amalgames' => 2, 'clients_new' => 2, 'configurations_delete' => 3, 'reference_delete' => 3, 'prices_configuration' => 4, 'dashboard' => 5] as $route => $required) {
                 self::assertSame($required, $scope->requiredSprint($route));
                 self::assertSame($current >= $required, $scope->isAvailable($route));
             }

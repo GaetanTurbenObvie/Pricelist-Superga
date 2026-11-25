@@ -2,7 +2,9 @@
 
 namespace App\Form;
 
-use App\Entity\PallierProduction;
+use App\Entity\{PallierProduction, Site};
+use Doctrine\ORM\EntityRepository;
+use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -16,12 +18,15 @@ class PallierProductionType extends AbstractType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
-        $builder->add('siteProduction', TextType::class, ['empty_data' => '', 'label' => 'Site de production', 'required' => true]);
-        $builder->add('quantiteConditionnee', IntegerType::class, ['label' => 'Quantité conditionnée', 'required' => true, 'attr' => ['min' => 0]]);
+        // Site choisi dans le référentiel « Sites » : jamais saisi librement.
+        $builder->add('siteProduction', EntityType::class, ['label' => 'Site de production', 'required' => true, 'class' => Site::class, 'placeholder' => 'Choisir…',
+            'query_builder' => fn (EntityRepository $r) => $r->createQueryBuilder('s')->orderBy('s.libelle', \SortDirection::Ascending)]);
+        $builder->add('quantiteConditionnee', IntegerType::class, ['label' => 'Quantité conditionnée', 'required' => true, 'attr' => ['min' => 1]]);
         // Unités choisies dans des listes fixes de l’application pour éviter « L », « l » ou « litre » pour la même unité.
-        $builder->add('uniteConditionnement', ChoiceType::class, ['label' => 'Unité de conditionnement', 'required' => true, 'placeholder' => 'Choisir…', 'empty_data' => '', 'choices' => array_flip(PallierProduction::UNITES_CONDITIONNEMENT)]);
+        // Conditionnement : UC seulement, déjà sélectionnée (pas de « Choisir… »).
+        $builder->add('uniteConditionnement', ChoiceType::class, ['label' => 'Unité de conditionnement', 'required' => true, 'empty_data' => '', 'choices' => array_flip(PallierProduction::UNITES_CONDITIONNEMENT)]);
         // Sans scale imposé, le volume s’affiche sans zéros décimaux inutiles (500 plutôt que 500.0000).
-        $builder->add('volumeFabrique', NumberType::class, ['label' => 'Volume fabriqué', 'required' => true, 'input' => 'string', 'html5' => true, 'attr' => ['min' => 0, 'step' => 'any']]);
+        $builder->add('volumeFabrique', NumberType::class, ['label' => 'Volume fabriqué', 'required' => true, 'input' => 'string', 'html5' => true, 'attr' => ['min' => '0.0001', 'step' => 'any']]);
         $builder->add('uniteFabrication', ChoiceType::class, ['label' => 'Unité de fabrication', 'required' => true, 'placeholder' => 'Choisir…', 'empty_data' => '', 'choices' => array_flip(PallierProduction::UNITES_FABRICATION)]);
         $builder->add('pourcentageDePertes', NumberType::class, ['label' => 'Pourcentage de pertes (%)', 'required' => true, 'input' => 'string', 'scale' => 1, 'html5' => true, 'attr' => ['min' => 0, 'step' => '0.1']]);
     }

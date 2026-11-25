@@ -4,7 +4,7 @@ namespace App\Tests\Service;
 
 use App\Entity\{Client, Produit, ProduitAmalgame, PriceList, TypeOf};
 use App\Repository\{PriceListRepository, ProduitAmalgameRepository, ConfigurationProductionRepository};
-use App\Service\{PriceResolver, ProductAmalgameManager, ReferenceManager};
+use App\Service\{ProductAmalgameManager, ReferenceManager};
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
@@ -73,34 +73,6 @@ class DomainServicesTest extends KernelTestCase
         $em->expects(self::never())->method('wrapInTransaction');
         $this->expectException(\DomainException::class);
         $this->manager($em)->replace($this->product(1)->setAmalgamable(true), []);
-    }
-
-    public function testFutureStatusDoesNotConsultApplicablePrice(): void
-    {
-        $future = (new PriceList())->setDateDebutValidite(new \DateTimeImmutable('2026-11-01'));
-        $repo = $this->createMock(PriceListRepository::class);
-        $repo->expects(self::never())->method('applicable');
-        self::assertSame('À venir', (new PriceResolver($repo))->getStatus($future, new \DateTimeImmutable('2026-10-07')));
-    }
-
-    public function testExactStartDateCanBeActiveAndPreviousHistorical(): void
-    {
-        $old = (new PriceList())->setDateDebutValidite(new \DateTimeImmutable('2026-06-01'));
-        $new = (new PriceList())->setDateDebutValidite(new \DateTimeImmutable('2026-11-01'));
-        $date = new \DateTimeImmutable('2026-11-01 00:00:00');
-        $repo = $this->createMock(PriceListRepository::class);
-        $repo->expects(self::exactly(2))->method('applicable')->with(self::anything(), $date)->willReturn($new);
-        $resolver = new PriceResolver($repo);
-        self::assertSame('Actif', $resolver->getStatus($new, $date));
-        self::assertSame('Historique', $resolver->getStatus($old, $date));
-    }
-
-    public function testNextPriceUsesRequestedDate(): void
-    {
-        $current = new PriceList(); $next = new PriceList(); $date = new \DateTimeImmutable('2026-10-07');
-        $repo = $this->createMock(PriceListRepository::class);
-        $repo->expects(self::once())->method('next')->with($current, $date)->willReturn($next);
-        self::assertSame($next, (new PriceResolver($repo))->getNextPrice($current, $date));
     }
 
     public function testUsedReferenceCannotBeDeleted(): void
