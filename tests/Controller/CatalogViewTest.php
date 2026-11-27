@@ -3,7 +3,6 @@
 namespace App\Tests\Controller;
 
 use App\Entity\{Client, Produit, ConfigurationProduction, TypeOf, PallierProduction, Site};
-use App\Enum\{ProductType, BusinessType};
 use App\Repository\CatalogRepository;
 use App\Service\Catalog;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -19,7 +18,7 @@ class CatalogViewTest extends WebTestCase
 
     public static function lists(): array
     {
-        return [['products', '/products'], ['clients', '/clients'], ['configurations', '/configurations'], ['type-of', '/references'], ['sites', '/references/sites'], ['palliers', '/references/palliers'], ['type-vente', '/references/type-vente']];
+        return [['products', '/products'], ['clients', '/clients'], ['configurations', '/configurations'], ['type-of', '/references'], ['sites', '/references/sites'], ['palliers', '/references/palliers'], ['type-vente', '/references/type-vente'], ['types-produit', '/references/types-produit'], ['types-business', '/references/types-business']];
     }
 
     #[DataProvider('lists')]
@@ -29,7 +28,7 @@ class CatalogViewTest extends WebTestCase
         $definition = (new Catalog(self::getContainer()->get('doctrine')->getManager()))->definition($kind);
         $entity = new ($definition['entity'])();
         $client = (new Client())->setNomClient('Client démo')->setAdresseSiegeClient('Paris');
-        $product = (new Produit())->setReference('P-DEMO')->setDesignation('Gel douche')->setClient($client)->setTypeProduit(ProductType::Soin)->setTypeBusiness(BusinessType::FullService);
+        $product = (new Produit())->setReference('P-DEMO')->setDesignation('Gel douche')->setClient($client)->setTypeProduit((new \App\Entity\TypeProduit())->setLibelle('Soin'))->setTypeBusiness((new \App\Entity\TypeBusiness())->setLibelle('Full Service'));
         if ('products' === $kind) { $entity = $product; }
         elseif ('clients' === $kind) { $entity = $client; }
         elseif ('configurations' === $kind) { $entity = (new ConfigurationProduction())->setProduit($product)->setTypeOf((new TypeOf())->setLibelle('Conditionnement'))->setPallierProduction((new PallierProduction())->setSiteProduction((new Site())->setLibelle('Site démo'))->setQuantiteConditionnee(1000)->setUniteConditionnement('UC')->setUniteFabrication('L')); }

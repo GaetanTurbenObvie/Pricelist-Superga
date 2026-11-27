@@ -18,6 +18,12 @@ class PriceListDraft
     #[Assert\NotNull(message: 'Indiquez la date de début de validité.')]
     public ?\DateTimeImmutable $dateDebutValidite = null;
 
+    /** Saisie de correction du tarif en vigueur : numéro de correction (fixé par le contrôleur). */
+    public int $correction = 0;
+
+    /** Date et heure de la saisie ; pour une correction, la même que le marquage de la saisie erronée (fixée par le contrôleur). */
+    public ?\DateTimeImmutable $saisiLe = null;
+
     /** @var list<PriceLineDraft> */
     #[Assert\Count(min: 1, minMessage: 'Ajoutez au moins un élément du prix.')]
     #[Assert\Valid]
@@ -37,10 +43,12 @@ class PriceListDraft
         }
     }
 
-    /** @return list<PriceList> une version par élément saisi */
+    /** @return list<PriceList> une version par élément saisi, toutes avec la même date de saisie */
     public function toPrices(): array
     {
+        $saisiLe = $this->saisiLe ?? new \DateTimeImmutable('now', new \DateTimeZone('Europe/Paris'));
         return array_map(fn (PriceLineDraft $line) => (new PriceList())->setConfigurationProduction($this->configuration)
-            ->setTypeVenteProduit($line->type)->setTarifUnitaire($line->montant)->setDateDebutValidite($this->dateDebutValidite), array_values($this->lines));
+            ->setTypeVenteProduit($line->type)->setTarifUnitaire($line->montant)->setDateDebutValidite($this->dateDebutValidite)
+            ->setCorrection($this->correction)->setSaisiLe($saisiLe), array_values($this->lines));
     }
 }

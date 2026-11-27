@@ -1,25 +1,10 @@
 {# Price list d’une configuration : tarif en vigueur (prix de vente et détail), tarifs à venir, tarifs précédents.
    Un tarif est une version complète datée ; il reste appliqué jusqu’au début du suivant.
-   Un élément global affiche son montant global ; il entre dans le prix réparti sur la quantité du pallier. #}
+   Prix de vente unitaire et prix de vente global (jamais divisé) ; la Fabrication est au palier (voir version_table). #}
 {% extends 'base.html.twig' %}
 {% import 'shared/icons.html.twig' as ui %}
 {% set config = sheet.configuration %}
 {% block title %}{{ config.produit.reference }} · Tarifs · Web Price List{% endblock %}
-
-{% macro version_table(version) %}
-<div class="table-wrap">
-<table>
-<thead><tr><th>Élément du prix</th><th>Mode</th><th>Montant</th></tr></thead>
-<tbody>
-{% for line in version.lines %}
-<tr><td>{{ line.price.typeVenteProduit }}</td><td>{{ line.global ? 'Global' : 'Unitaire' }}</td>
-<td class="amount">{% if not line.global %}{{ line.price.tarifUnitaire|price_amount }} €{% else %}{{ line.price.tarifUnitaire|price_amount }} €<small class="context">réparti sur {{ version.quantity|number_fr }} UC, soit {{ line.perUnit|price_amount }} € par unité</small>{% endif %}</td></tr>
-{% endfor %}
-</tbody>
-<tfoot><tr class="total-row"><td colspan="2">Prix de vente unitaire</td><td class="amount">{{ version.total is not null ? version.total|price_amount ~ ' €' : '—' }}</td></tr></tfoot>
-</table>
-</div>
-{% endmacro %}
 
 {% block body %}
 <header class="page-heading">
@@ -34,8 +19,13 @@
 
 <section class="card">
 {% if sheet.current %}
-<h2>Tarif en vigueur depuis le {{ sheet.current.date|date('d/m/Y') }}</h2>
-{{ _self.version_table(sheet.current) }}
+{# Revue du sprint 3 : le tarif en vigueur se corrige avec effet rétroactif ; l’ancien reste dans les tarifs précédents. #}
+<div class="card-heading"><h2>Tarif en vigueur depuis le {{ sheet.current.date|date('d/m/Y') }}</h2>
+<a class="button small secondary" href="{{ path('prices_new', {configuration: config.id, corriger: 1}) }}">{{ ui.icon('edit') }}Corriger</a></div>
+{# Ce qui était affiché avant ce tarif : la saisie erronée qu’il corrige, ou l’ancien tarif s’il a été saisi en retard. #}
+{% if sheet.current.correction > 0 %}<p class="flash info">Tarif corrigé le {{ sheet.current.enteredOn ? sheet.current.enteredOn|date('d/m/Y') : '—' }}{% if sheet.current.corrects %} : il remplace la saisie erronée du {{ sheet.current.corrects|map(c => c.date|date('d/m/Y'))|join(', ') }}, affichée jusqu’à cette correction{% endif %} (voir les tarifs précédents).</p>
+{% elseif sheet.current.enteredOn and sheet.current.enteredOn|date('Y-m-d') > sheet.current.date|date('Y-m-d') %}<p class="flash info">Saisi en retard : saisi le {{ sheet.current.enteredOn|date('d/m/Y') }} avec effet au {{ sheet.current.date|date('d/m/Y') }}. Du {{ sheet.current.date|date('d/m/Y') }} au {{ sheet.current.enteredOn|date('d/m/Y') }}, c’est encore l’ancien tarif qui était affiché.</p>{% endif %}
+{% include 'prices/version_table.html.twig' with {version: sheet.current} only %}
 {% else %}
 <h2>Tarif en vigueur</h2>
 <p class="context">Aucun tarif en vigueur{{ sheet.next ? ' : le premier tarif commence le ' ~ sheet.next.date|date('d/m/Y') ~ '.' : '.' }}</p>
@@ -47,7 +37,7 @@
 <div class="card-heading"><h2>{{ loop.first ? 'Prochain tarif' : 'Tarif programmé' }} au {{ version.date|date('d/m/Y') }}</h2>
 <a class="button small secondary" href="{{ path('prices_upcoming_edit', {id: config.id, date: version.date|date('Y-m-d')}) }}">{{ ui.icon('edit') }}Modifier</a></div>
 {% if loop.first and sheet.nextDifference is not null %}<p class="context">Prix de vente unitaire : {{ sheet.current.total|price_amount }} € → {{ version.total|price_amount }} € ({{ sheet.nextDifference >= 0 ? '+' : '' }}{{ sheet.nextDifference|price_amount }} €)</p>{% endif %}
-{{ _self.version_table(version) }}
+{% include 'prices/version_table.html.twig' with {version: version} only %}
 </section>
 {% endfor %}
 
@@ -58,12 +48,16 @@
 <summary><h2>Tarifs précédents</h2><span class="context">{{ sheet.previous|length }} tarif(s) · afficher</span></summary>
 <div class="table-wrap">
 <table>
-<thead><tr><th>Période</th><th>Prix de vente unitaire</th><th>Détail</th></tr></thead>
+<thead><tr><th>Période</th><th>Prix de vente unitaire</th><th>Prix de vente global</th><th>Détail</th></tr></thead>
 <tbody>
 {% for version in sheet.previous %}
 <tr>
-<td>Du {{ version.date|date('d/m/Y') }}, remplacé le {{ version.replacedOn|date('d/m/Y') }}</td>
+{# Période réellement appliquée (du … au veille du suivant), puis par quoi et quand le tarif a été remplacé. #}
+<td>{% if version.status == 'Corrigé' %}Tarif du {{ version.date|date('d/m/Y') }}<small class="context">Saisie erronée, affichée jusqu’à sa correction le {{ version.correctedOn|date('d/m/Y') }}.</small>
+{% else %}Du {{ version.date|date('d/m/Y') }} au {{ version.until|date('d/m/Y') }}{% set late = version.replacedEnteredOn and version.replacedEnteredOn|date('Y-m-d') > version.replacedOn|date('Y-m-d') %}
+<small class="context">{% if version.replacedByCorrection %}Remplacé par le tarif du {{ version.replacedOn|date('d/m/Y') }}{% if version.replacedEnteredOn %}, corrigé le {{ version.replacedEnteredOn|date('d/m/Y') }}{% endif %} : voir la saisie erronée ci-dessus.{% elseif late %}Remplacé le {{ version.replacedEnteredOn|date('d/m/Y') }} par le tarif du {{ version.replacedOn|date('d/m/Y') }}, saisi en retard : ce prix est resté affiché jusqu’au {{ version.replacedEnteredOn|date('d/m/Y') }}.{% else %}Remplacé par le tarif du {{ version.replacedOn|date('d/m/Y') }}.{% endif %}</small>{% endif %}</td>
 <td class="amount">{{ version.total is not null ? version.total|price_amount ~ ' €' : '—' }}</td>
+<td class="amount">{{ version.totalGlobal is not null ? version.totalGlobal|price_amount ~ ' €' : '—' }}</td>
 <td>{% for price in version.prices %}{{ price.typeVenteProduit }} : {{ price.tarifUnitaire|price_amount }} €{{ not loop.last ? ' · ' : '' }}{% endfor %}</td>
 </tr>
 {% endfor %}

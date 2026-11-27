@@ -34,7 +34,26 @@ class PriceListRepository extends CatalogRepository
         $this->createQueryBuilder('p')->delete()
             ->where('p.configurationProduction = :configuration')->setParameter('configuration', $configuration)
             ->andWhere('p.dateDebutValidite = :date')->setParameter('date', $date->format('Y-m-d'))
+            ->andWhere('p.corrigeLe IS NULL')
             ->getQuery()->execute();
+    }
+
+    /** Correction du tarif en vigueur : sa saisie n’est pas supprimée, elle est marquée « corrigée » et reste dans l’historique. */
+    public function markCorrected(\App\Entity\ConfigurationProduction $configuration, \DateTimeInterface $date, \DateTimeImmutable $on): void
+    {
+        $this->createQueryBuilder('p')->update()->set('p.corrigeLe', ':on')->setParameter('on', $on, 'datetime_immutable')
+            ->where('p.configurationProduction = :configuration')->setParameter('configuration', $configuration)
+            ->andWhere('p.dateDebutValidite = :date')->setParameter('date', $date->format('Y-m-d'))
+            ->andWhere('p.corrigeLe IS NULL')
+            ->getQuery()->execute();
+    }
+
+    /** Numéro de la prochaine saisie de correction d’une configuration. */
+    public function nextCorrection(\App\Entity\ConfigurationProduction $configuration): int
+    {
+        return 1 + (int) $this->createQueryBuilder('p')->select('MAX(p.correction)')
+            ->where('p.configurationProduction = :configuration')->setParameter('configuration', $configuration)
+            ->getQuery()->getSingleScalarResult();
     }
 
     /** Tableau de bord : nombre de configurations dont la price list a un tarif en vigueur. */
@@ -84,7 +103,7 @@ class PriceListRepository extends CatalogRepository
         }
         // Une configuration peut avoir à la fois un tarif actif et un tarif à venir.
         if (in_array($status, ['active', 'future'], true)) {
-            $qb->andWhere('EXISTS (SELECT s.id FROM App\\Entity\\PriceList s WHERE s.configurationProduction = c AND s.dateDebutValidite '.('active' === $status ? '<=' : '>').' :date)')
+            $qb->andWhere('EXISTS (SELECT s.id FROM App\\Entity\\PriceList s WHERE s.configurationProduction = c AND s.corrigeLe IS NULL AND s.dateDebutValidite '.('active' === $status ? '<=' : '>').' :date)')
                 ->setParameter('date', $date->format('Y-m-d'));
         }
         $total = count(new \Doctrine\ORM\Tools\Pagination\Paginator($qb));

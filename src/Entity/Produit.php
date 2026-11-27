@@ -2,7 +2,6 @@
 
 namespace App\Entity;
 
-use App\Enum\{ProductType, BusinessType};
 use App\Repository\ProduitRepository;
 use Doctrine\Common\Collections\{ArrayCollection, Collection};
 use Doctrine\ORM\Mapping as ORM;
@@ -11,7 +10,7 @@ use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 
 /**
  * Produit identifié par une référence unique et rattaché à un client.
- * La classification est définie par les enums ; la tolérance reste un décimal exact.
+ * Type de produit et type de business choisis dans leurs référentiels ; la tolérance reste un décimal exact.
  * Un produit amalgamable possède au moins un amalgame avec un produit du même client.
  */
 #[ORM\Entity(repositoryClass: ProduitRepository::class)]
@@ -74,29 +73,31 @@ class Produit
         return $this;
     }
 
-    #[ORM\Column(name: 'type_produit', enumType: ProductType::class)]
+    #[ORM\ManyToOne(targetEntity: TypeProduit::class)]
+    #[ORM\JoinColumn(name: 'type_produit', referencedColumnName: 'id_type_produit', nullable: false, onDelete: 'RESTRICT')]
     #[Assert\NotNull]
-    private ?ProductType $typeProduit = null;
+    private ?TypeProduit $typeProduit = null;
 
-    public function getTypeProduit(): ?ProductType
+    public function getTypeProduit(): ?TypeProduit
     {
         return $this->typeProduit;
     }
-    public function setTypeProduit(?ProductType $value): self
+    public function setTypeProduit(?TypeProduit $value): self
     {
         $this->typeProduit = $value;
         return $this;
     }
 
-    #[ORM\Column(name: 'type_business', enumType: BusinessType::class)]
+    #[ORM\ManyToOne(targetEntity: TypeBusiness::class)]
+    #[ORM\JoinColumn(name: 'type_business', referencedColumnName: 'id_type_business', nullable: false, onDelete: 'RESTRICT')]
     #[Assert\NotNull]
-    private ?BusinessType $typeBusiness = null;
+    private ?TypeBusiness $typeBusiness = null;
 
-    public function getTypeBusiness(): ?BusinessType
+    public function getTypeBusiness(): ?TypeBusiness
     {
         return $this->typeBusiness;
     }
-    public function setTypeBusiness(?BusinessType $value): self
+    public function setTypeBusiness(?TypeBusiness $value): self
     {
         $this->typeBusiness = $value;
         return $this;

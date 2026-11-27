@@ -12,8 +12,8 @@ use Doctrine\ORM\EntityManagerInterface;
  */
 class Catalog
 {
-    // Ordre des onglets : les sites avant les palliers qui les utilisent.
-    public const REFERENCES = ['type-of' => 'Type d’OF', 'sites' => 'Sites', 'palliers' => 'Palliers de production', 'type-vente' => 'Types de vente (constitution du prix de vente)'];
+    // Ordre des onglets : les sites avant les palliers qui les utilisent ; types de produit et de business ajoutés à la revue du sprint 3.
+    public const REFERENCES = ['type-of' => 'Type d’OF', 'sites' => 'Sites', 'palliers' => 'Palliers de production', 'type-vente' => 'Types de vente (constitution du prix de vente)', 'types-produit' => 'Types de produit', 'types-business' => 'Types de business'];
 
     public function __construct(private EntityManagerInterface $em) {}
 
@@ -34,6 +34,8 @@ class Catalog
         // Référentiels : libellé et description, plus les colonnes propres aux palliers et aux types de vente.
         $simple = ['libelle' => 'Libellé', 'description' => 'Description'];
         $references = [
+            'types-produit' => [Entity\TypeProduit::class, Form\TypeProduitType::class, $simple, ['libelle', 'description'], 'Nouveau type de produit'],
+            'types-business' => [Entity\TypeBusiness::class, Form\TypeBusinessType::class, $simple, ['libelle', 'description'], 'Nouveau type de business'],
             'type-of' => [Entity\TypeOf::class, Form\TypeOfType::class, $simple, ['libelle', 'description'], 'Nouveau type d’OF'],
             'sites' => [Entity\Site::class, Form\SiteType::class, $simple, ['libelle', 'description'], 'Nouveau site'],
             'palliers' => [Entity\PallierProduction::class, Form\PallierProductionType::class, ['label' => 'Pallier', 'siteProduction' => 'Site', 'quantiteConditionnee' => 'Qté conditionnée', 'uniteConditionnement' => 'Unité cond.', 'volumeFabrique' => 'Volume fabriqué', 'uniteFabrication' => 'Unité fab.', 'pourcentageDePertes' => '% pertes'], ['siteProduction.libelle', 'quantiteConditionnee', 'uniteConditionnement', 'volumeFabrique', 'uniteFabrication'], 'Nouveau pallier'],
@@ -53,6 +55,8 @@ class Catalog
             'products' => ['reference'],
             'clients' => ['nomClient'],
             'configurations' => ['produit.reference', 'typeOf.libelle', ...array_map(fn (string $f) => 'pallierProduction.'.$f, $pallier)],
+            'types-produit' => ['libelle'],
+            'types-business' => ['libelle'],
             'type-of' => ['libelle'],
             'sites' => ['libelle'],
             'palliers' => $pallier,
@@ -89,7 +93,7 @@ class Catalog
     public function filters(string $kind): array
     {
         if ('products' === $kind) {
-            return ['client' => ['label' => 'Client', 'choices' => $this->em->getRepository(Entity\Client::class)->findBy([], ['nomClient' => 'ASC'])], 'typeProduit' => ['label' => 'Type produit', 'choices' => \App\Enum\ProductType::cases()], 'typeBusiness' => ['label' => 'Type business', 'choices' => \App\Enum\BusinessType::cases()]];
+            return ['client' => ['label' => 'Client', 'choices' => $this->em->getRepository(Entity\Client::class)->findBy([], ['nomClient' => 'ASC'])], 'typeProduit' => ['label' => 'Type produit', 'choices' => $this->em->getRepository(Entity\TypeProduit::class)->findBy([], ['libelle' => 'ASC'])], 'typeBusiness' => ['label' => 'Type business', 'choices' => $this->em->getRepository(Entity\TypeBusiness::class)->findBy([], ['libelle' => 'ASC'])]];
         }
         if ('configurations' === $kind) {
             // Seuls les clients et produits qui ont au moins une configuration sont proposés : sinon le filtre ramène une liste vide.

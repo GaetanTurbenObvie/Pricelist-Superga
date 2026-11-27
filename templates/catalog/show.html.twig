@@ -44,18 +44,7 @@
 <section class="card">
 <div class="card-heading"><h2>Price list</h2><a href="{{ path('prices_configuration', {id: item.id}) }}">Voir la price list ›</a></div>
 {% if sheet.current %}
-<div class="table-wrap">
-<table>
-<thead><tr><th>Élément du prix</th><th>Mode</th><th>Montant</th></tr></thead>
-<tbody>
-{% for line in sheet.current.lines %}
-<tr><td>{{ line.price.typeVenteProduit }}</td><td>{{ line.global ? 'Global' : 'Unitaire' }}</td>
-<td class="amount">{% if not line.global %}{{ line.price.tarifUnitaire|price_amount }} €{% else %}{{ line.price.tarifUnitaire|price_amount }} €<small class="context">réparti sur {{ sheet.current.quantity|number_fr }} UC, soit {{ line.perUnit|price_amount }} € par unité</small>{% endif %}</td></tr>
-{% endfor %}
-</tbody>
-<tfoot><tr class="total-row"><td colspan="2">Prix de vente unitaire, depuis le {{ sheet.current.date|date('d/m/Y') }}</td><td class="amount">{{ sheet.current.total is not null ? sheet.current.total|price_amount ~ ' €' : '—' }}</td></tr></tfoot>
-</table>
-</div>
+{% include 'prices/version_table.html.twig' with {version: sheet.current, since: sheet.current.date} only %}
 {% elseif sheet.latest %}
 <p class="context">Aucun tarif en vigueur : le premier commence le {{ sheet.next.date|date('d/m/Y') }}.</p>
 {% else %}
@@ -83,8 +72,8 @@
 <tr>
 <td>{{ product.reference }}</td>
 <td>{{ product.designation }}</td>
-<td>{{ product.typeProduit.value }}</td>
-<td>{{ product.typeBusiness.value }}</td>
+<td>{{ product.typeProduit }}</td>
+<td>{{ product.typeBusiness }}</td>
 <td>
 <a class="button small secondary" href="{{ path('products_show',{id:product.id}) }}">{{ ui.icon('eye') }}Voir</a>
 </td>

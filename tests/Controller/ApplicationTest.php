@@ -21,14 +21,15 @@ class ApplicationTest extends WebTestCase
     {
         $browser = $this->createAuthenticatedBrowser(); $browser->catchExceptions(false); $this->prepareData();
         $price = $this->price('2026-09-01', '0.35'); $this->price('2026-11-01', '0.38');
-        foreach (['/', '/products', '/clients', '/configurations', '/prices', '/references', '/references/sites', '/references/palliers', '/references/type-vente', '/products/new', '/configurations/new', '/prices/new', '/clients/'.$this->data['client']->getId(), '/configurations/'.$this->data['configuration']->getId(), '/prices/configuration/'.$this->data['configuration']->getId(), '/prices/new?configuration='.$this->data['configuration']->getId()] as $url) {
+        $browser->request('GET', '/'); self::assertResponseRedirects('/products');
+        foreach (['/products', '/clients', '/configurations', '/prices', '/references', '/references/sites', '/references/palliers', '/references/type-vente', '/references/types-produit', '/references/types-business', '/products/new', '/configurations/new', '/prices/new', '/clients/'.$this->data['client']->getId(), '/configurations/'.$this->data['configuration']->getId(), '/prices/configuration/'.$this->data['configuration']->getId(), '/prices/new?configuration='.$this->data['configuration']->getId()] as $url) {
             $browser->request('GET', $url); self::assertResponseIsSuccessful();
         }
         // Les référentiels supprimés n’existent plus.
         $browser->catchExceptions(true);
         foreach (['/references/type-cout', '/references/type-commande'] as $url) { $browser->request('GET', $url); self::assertResponseStatusCodeSame(404); }
         // Trois référentiels exactement, conformément au MCD validé.
-        self::assertSame(['type-of', 'sites', 'palliers', 'type-vente'], array_keys(\App\Service\Catalog::REFERENCES));
+        self::assertSame(['type-of', 'sites', 'palliers', 'type-vente', 'types-produit', 'types-business'], array_keys(\App\Service\Catalog::REFERENCES));
         $browser->catchExceptions(false);
         $browser->request('GET', '/configurations'); self::assertSelectorTextContains('table', 'Site démo');
 
@@ -89,7 +90,7 @@ class ApplicationTest extends WebTestCase
         self::assertNotNull($client);
 
         $browser->request('GET', '/products/new');
-        $browser->submitForm('Enregistrer', ['produit[reference]' => 'PARC-'.$suffix, 'produit[designation]' => 'Produit parcours', 'produit[client]' => $client->getId(), 'produit[typeProduit]' => 'Soin', 'produit[typeBusiness]' => 'Full Service', 'produit[amalgamable]' => '0', 'produit[tolerancePlusMoins]' => '0.5']);
+        $browser->submitForm('Enregistrer', ['produit[reference]' => 'PARC-'.$suffix, 'produit[designation]' => 'Produit parcours', 'produit[client]' => $client->getId(), 'produit[typeProduit]' => $this->data['typeProduit']->getId(), 'produit[typeBusiness]' => $this->data['typeBusiness']->getId(), 'produit[amalgamable]' => '0', 'produit[tolerancePlusMoins]' => '0.5']);
         self::assertMatchesRegularExpression('#^/products/\d+$#', $browser->getResponse()->headers->get('Location'));
         $product = $this->em->getRepository(Produit::class)->findOneBy(['reference' => 'PARC-'.$suffix]);
 
@@ -118,7 +119,7 @@ class ApplicationTest extends WebTestCase
         $browser = $this->createAuthenticatedBrowser(); $browser->catchExceptions(false); $this->prepareData();
         $browser->request('GET', '/products/new');
         $reference = 'HTTP-'.bin2hex(random_bytes(4));
-        $fields = ['produit[reference]' => $reference, 'produit[designation]' => 'Produit HTTP démo', 'produit[client]' => $this->data['client']->getId(), 'produit[typeProduit]' => 'Soin', 'produit[typeBusiness]' => 'Full Service', 'produit[amalgamable]' => '0', 'produit[tolerancePlusMoins]' => '0.5'];
+        $fields = ['produit[reference]' => $reference, 'produit[designation]' => 'Produit HTTP démo', 'produit[client]' => $this->data['client']->getId(), 'produit[typeProduit]' => $this->data['typeProduit']->getId(), 'produit[typeBusiness]' => $this->data['typeBusiness']->getId(), 'produit[amalgamable]' => '0', 'produit[tolerancePlusMoins]' => '0.5'];
         // Après création : fiche produit en consultation.
         $browser->submitForm('Enregistrer', $fields); self::assertTrue($browser->getResponse()->isRedirect()); self::assertMatchesRegularExpression('#^/products/\d+$#', $browser->getResponse()->headers->get('Location'));
         $browser->request('GET', '/products?q='.$reference); self::assertSelectorTextContains('table', $reference); self::assertCount(1, $browser->getCrawler()->filter('tbody tr'));
@@ -151,7 +152,9 @@ class ApplicationTest extends WebTestCase
         self::assertSelectorExists('input[name="price_list[lines][0][montant]"][value="1.428"]');
         self::assertSelectorExists('input[name="price_list[lines][1][montant]"][value="0.066"]');
         $values = $browser->getCrawler()->selectButton('Enregistrer')->form()->getPhpValues();
-        // Pas de date antérieure ou égale au tarif en vigueur.
+        // Programmer : après le début du tarif en vigueur (lendemain au plus tôt) ; sa propre date renvoie vers « Corriger ».
+        $tomorrow = (new \DateTimeImmutable('tomorrow', new \DateTimeZone('Europe/Paris')))->format('Y-m-d');
+        self::assertSelectorExists('input[name="price_list[dateDebutValidite]"][min="2026-09-02"]');
         $values['price_list']['dateDebutValidite'] = '2026-09-01';
         $browser->request('POST', $url, $values); self::assertResponseStatusCodeSame(422); self::assertSelectorTextContains('body', 'Choisissez une date après le 01/09/2026');
         // Au plus 3 décimales.
@@ -179,15 +182,131 @@ class ApplicationTest extends WebTestCase
         $browser->request('POST', $edit, $values); self::assertResponseRedirects('/prices/configuration/'.$configuration); $browser->followRedirect();
         self::assertSelectorTextContains('body', 'Prochain tarif au 01/06/2098'); self::assertSelectorTextContains('body', '1,494 € → 1,70 €');
         self::assertSelectorTextNotContains('body', '01/01/2099');
+        // Un tarif à venir ne peut pas commencer le même jour que le tarif en vigueur, ni avant : lendemain au plus tôt.
+        $edit = '/prices/configuration/'.$configuration.'/upcoming/2098-06-01/edit';
+        $browser->request('GET', $edit);
+        self::assertSelectorExists('input[name="price_list[dateDebutValidite]"][min="2026-09-02"]');
+        $values = $browser->getCrawler()->selectButton('Enregistrer')->form()->getPhpValues(); $values['price_list']['dateDebutValidite'] = '2026-09-01';
+        $browser->request('POST', $edit, $values); self::assertResponseStatusCodeSame(422); self::assertSelectorTextContains('body', 'Choisissez une date après le 01/09/2026');
         // Le tarif en vigueur ne se corrige pas par ce chemin.
         $browser->request('GET', '/prices/configuration/'.$configuration.'/upcoming/2026-09-01/edit');
         self::assertResponseRedirects('/prices/configuration/'.$configuration);
+        // « Corriger » le tarif en vigueur, à une date entre son début et aujourd’hui : prérempli avec ce tarif et sa date de début.
+        $correct = '/prices/new?configuration='.$configuration.'&corriger=1';
+        $browser->request('GET', '/prices/configuration/'.$configuration); self::assertSelectorExists('a[href="'.$correct.'"]');
+        $browser->request('GET', $correct);
+        $today = (new \DateTimeImmutable('today', new \DateTimeZone('Europe/Paris')))->format('Y-m-d');
+        // Premier tarif de la price list : pas de tarif précédent, donc pas de borne basse ; jamais après aujourd’hui.
+        self::assertSelectorExists('input[name="price_list[dateDebutValidite]"][value="2026-09-01"][max="'.$today.'"]:not([min])');
+        $values = $browser->getCrawler()->selectButton('Enregistrer')->form()->getPhpValues();
+        // Une date future n’est pas une correction : elle se programme.
+        $values['price_list']['dateDebutValidite'] = $tomorrow;
+        $browser->request('POST', $correct, $values); self::assertResponseStatusCodeSame(422); self::assertSelectorTextContains('body', 'utilisez « Programmer un tarif »');
+        // Tarif oublié (prix du 01/10/2026 saisi plus tard) : « Programmer un tarif » à cette date passée ; il s’applique depuis
+        // le 01/10, le tarif du 01/09 jusque-là, puis dans l’historique.
+        $browser->request('GET', $url);
+        $values = $browser->getCrawler()->selectButton('Enregistrer')->form()->getPhpValues();
+        $values['price_list']['dateDebutValidite'] = '2026-10-01'; $values['price_list']['lines'] = [['type' => $this->data['sale']->getId(), 'montant' => '1.45']];
+        $browser->request('POST', $url, $values); self::assertResponseRedirects('/prices/configuration/'.$configuration); $browser->followRedirect();
+        self::assertSelectorTextContains('h2', 'Tarif en vigueur depuis le 01/10/2026');
+        self::assertSelectorTextContains('.price-history', 'Du 01/09/2026 au 30/09/2026');
+        // Tarif saisi après sa date d’effet : le remplacement indique la date de saisie (aujourd’hui).
+        $saisi = (new \DateTimeImmutable('today', new \DateTimeZone('Europe/Paris')))->format('d/m/Y');
+        self::assertSelectorTextContains('.price-history', 'Remplacé le '.$saisi.' par le tarif du 01/10/2026, saisi en retard : ce prix est resté affiché jusqu’au '.$saisi);
+        self::assertSelectorTextContains('.flash.info', 'Saisi en retard : saisi le '.$saisi.' avec effet au 01/10/2026');
+        self::assertSelectorTextContains('.price-history', '1,494 €');
+        // Nouvelle correction : le tarif en vigueur est maintenant celui du 01/10/2026.
+        $browser->request('GET', $correct);
+        self::assertSelectorTextContains('h1', 'Corriger le tarif en vigueur');
+        self::assertSelectorExists('input[name="price_list[dateDebutValidite]"][value="2026-10-01"]');
+        self::assertSelectorExists('input[name="price_list[lines][0][montant]"][value="1.45"]');
+        $values = $browser->getCrawler()->selectButton('Enregistrer')->form()->getPhpValues();
+        // Seul le tarif en vigueur se corrige : pas au-delà du tarif précédent (01/09/2026), lendemain au plus tôt.
+        self::assertSelectorExists('input[name="price_list[dateDebutValidite]"][min="2026-09-02"][max="'.$today.'"]');
+        $values['price_list']['dateDebutValidite'] = '2026-09-01';
+        $browser->request('POST', $correct, $values); self::assertResponseStatusCodeSame(422); self::assertSelectorTextContains('body', 'les tarifs précédents ne se modifient pas');
+        // Correction depuis le début du tarif (même date) : elle s’applique, la saisie corrigée reste dans l’historique.
+        $values['price_list']['dateDebutValidite'] = '2026-10-01';
+        $values['price_list']['lines'][0]['montant'] = '1.48';
+        $browser->request('POST', $correct, $values); self::assertResponseRedirects('/prices/configuration/'.$configuration); $browser->followRedirect();
+        self::assertSelectorTextContains('h2', 'Tarif en vigueur depuis le 01/10/2026'); self::assertSelectorTextContains('tfoot', '1,48 €');
+        self::assertSelectorTextContains('body', 'Tarif corrigé');
+        self::assertSelectorTextContains('.price-history', 'Tarif du 01/10/2026Saisie erronée, affichée jusqu’à sa correction le'); self::assertSelectorTextContains('.price-history', '1,45 €');
+        // Seconde correction : la plus récente s’applique, les deux précédentes restent consultables.
+        $values['price_list']['lines'][0]['montant'] = '1.5';
+        $browser->request('POST', $correct, $values); self::assertResponseRedirects(); $crawler = $browser->followRedirect();
+        self::assertSelectorTextContains('tfoot', '1,50 €');
+        self::assertCount(2, $crawler->filter('.price-history tbody tr')->reduce(fn ($tr) => str_contains($tr->text(), 'Tarif du 01/10/2026Saisie erronée, affichée jusqu’à sa correction le')));
+        self::assertSelectorTextContains('.price-history', '1,48 €');
+        // Erreur de date : le tarif aurait dû commencer le 15/09/2026. Il s’applique depuis cette date ; le tarif précédent,
+        // inchangé, s’arrête le 15/09 ; la saisie du 01/10 reste dans l’historique.
+        $values['price_list']['dateDebutValidite'] = '2026-09-15';
+        $browser->request('POST', $correct, $values); self::assertResponseRedirects(); $crawler = $browser->followRedirect();
+        self::assertSelectorTextContains('h2', 'Tarif en vigueur depuis le 15/09/2026'); self::assertSelectorTextContains('tfoot', '1,50 €');
+        self::assertSelectorTextContains('body', 'Tarif corrigé');
+        self::assertSelectorTextContains('.price-history', 'Du 01/09/2026 au 14/09/2026');
+        self::assertCount(3, $crawler->filter('.price-history tbody tr')->reduce(fn ($tr) => str_contains($tr->text(), 'Tarif du 01/10/2026Saisie erronée, affichée jusqu’à sa correction le')));
+        // « Modifier » le tarif à venir en avançant sa date avant aujourd’hui (01/11/2026, après le tarif en vigueur du 15/09) :
+        // il entre en vigueur, le tarif du 15/09 s’applique jusqu’au 01/11.
+        $edit = '/prices/configuration/'.$configuration.'/upcoming/2098-06-01/edit';
+        $browser->request('GET', $edit); self::assertSelectorExists('input[name="price_list[dateDebutValidite]"][min="2026-09-16"]');
+        $values = $browser->getCrawler()->selectButton('Enregistrer')->form()->getPhpValues(); $values['price_list']['dateDebutValidite'] = '2026-11-01';
+        $browser->request('POST', $edit, $values); self::assertResponseRedirects('/prices/configuration/'.$configuration); $browser->followRedirect();
+        self::assertSelectorTextContains('h2', 'Tarif en vigueur depuis le 01/11/2026'); self::assertSelectorTextContains('tfoot', '1,70 €');
+        self::assertSelectorTextContains('.price-history', 'Du 15/09/2026 au 31/10/2026');
+        // Erreur de date dans l’autre sens : le tarif du 01/11 aurait dû commencer le 10/11. « Corriger » à une date plus tardive :
+        // la saisie du 01/11 est corrigée, le tarif du 15/09 s’applique jusqu’au 10/11.
+        $browser->request('GET', $correct);
+        $values = $browser->getCrawler()->selectButton('Enregistrer')->form()->getPhpValues(); $values['price_list']['dateDebutValidite'] = '2026-11-10';
+        $browser->request('POST', $correct, $values); self::assertResponseRedirects('/prices/configuration/'.$configuration); $browser->followRedirect();
+        self::assertSelectorTextContains('h2', 'Tarif en vigueur depuis le 10/11/2026'); self::assertSelectorTextContains('tfoot', '1,70 €');
+        self::assertSelectorTextContains('.price-history', 'Du 15/09/2026 au 09/11/2026');
+        // La correction est expliquée comme telle, sans parler de retard de saisie.
+        self::assertSelectorTextContains('.flash.info', 'il remplace la saisie erronée du 01/11/2026, affichée jusqu’à cette correction');
+        self::assertSelectorTextContains('.price-history', 'Remplacé par le tarif du 10/11/2026, corrigé le');
+        self::assertSelectorTextNotContains('.price-history', 'saisi en retard');
+        self::assertSelectorTextContains('.price-history', 'Tarif du 01/11/2026Saisie erronée, affichée jusqu’à sa correction le');
+    }
+
+    /** Revue du sprint 3 : prix de vente unitaire et prix de vente global ; global jamais divisé, Fabrication au palier hors des deux. */
+    public function testPriceListShowsUnitAndGlobalPricesWithFabricationAtPalier(): void
+    {
+        $browser = $this->createAuthenticatedBrowser(); $browser->catchExceptions(false); $this->prepareData();
+        $types = $this->em->getRepository(\App\Entity\TypeVenteProduit::class);
+        $fabrication = $types->findOneBy(['libelle' => 'Fabrication']); $conditionnement = $types->findOneBy(['libelle' => 'Conditionnement']);
+        $reglage = (new \App\Entity\TypeVenteProduit())->setLibelle('Réglage démo')->setMode(\App\Enum\ModeTypeVente::Global);
+        $this->em->persist($reglage); $this->em->flush();
+        $browser->request('GET', '/prices/new');
+        // Saisie : deux totaux, et la Fabrication proposée « au palier ».
+        self::assertSelectorExists('#price-total'); self::assertSelectorExists('#price-total-global');
+        self::assertSelectorExists('select[name="price_list[lines][0][type]"] option[value="'.$fabrication->getId().'"][data-mode="Palier"]');
+        $values = $browser->getCrawler()->selectButton('Enregistrer')->form()->getPhpValues();
+        $values['price_list']['configuration'] = $this->data['configuration']->getId(); $values['price_list']['dateDebutValidite'] = '2026-01-01';
+        $values['price_list']['lines'] = [['type' => $fabrication->getId(), 'montant' => '5000'], ['type' => $conditionnement->getId(), 'montant' => '0.48'], ['type' => $this->data['sale']->getId(), 'montant' => '0.12'], ['type' => $reglage->getId(), 'montant' => '100']];
+        $browser->request('POST', '/prices/new', $values); self::assertResponseRedirects(); $crawler = $browser->followRedirect();
+        $totals = $crawler->filter('tfoot tr')->each(fn ($tr) => implode(' ', $tr->filter('td')->each(fn ($td) => trim($td->text()))));
+        // 0,48 + 0,12 = 0,60 € ; le réglage reste 100 € (pas 100 ÷ 1 000 UC) ; les 5 000 € de Fabrication ne sont dans aucun des deux.
+        self::assertSame(['Prix de vente unitaire 0,60 €', 'Prix de vente global 100,00 €'], $totals);
+        self::assertSelectorTextContains('tbody', 'Au palier'); self::assertSelectorTextContains('tbody', 'Coût au palier de production');
+        $browser->request('GET', '/prices?q='.$this->data['a']->getReference());
+        self::assertSelectorTextContains('thead', 'Prix de vente global'); self::assertSelectorTextContains('tbody', '0,60 €'); self::assertSelectorTextContains('tbody', '100,00 €');
+        // Fabrication et Conditionnement figés : pas de « Modifier », et l’adresse de modification renvoie à la liste.
+        $browser->request('GET', '/references/type-vente?q=fabrication');
+        self::assertSelectorTextContains('tbody', 'Figé'); self::assertSelectorNotExists('a[href="/references/type-vente/'.$fabrication->getId().'/edit"]');
+        $browser->request('GET', '/references/type-vente/'.$fabrication->getId().'/edit'); self::assertResponseRedirects('/references/type-vente');
+        // Un frais annexe se crée en unitaire ou global, jamais au palier.
+        $browser->request('GET', '/references/type-vente/new');
+        self::assertSelectorExists('input[name="type_vente_produit[mode]"][value="Unitaire"]'); self::assertSelectorExists('input[name="type_vente_produit[mode]"][value="Global"]');
+        self::assertSelectorNotExists('input[name="type_vente_produit[mode]"][value="Palier"]');
     }
 
     public function testListsSortingGroupingAndNumberFormats(): void
     {
         $browser = $this->createAuthenticatedBrowser(); $browser->catchExceptions(false); $this->prepareData();
         $client = $this->data['client'];
+        // Filtres type de produit / type de business : valeurs du référentiel.
+        $crawler = $browser->request('GET', '/products?typeProduit='.$this->data['typeProduit']->getId().'&typeBusiness='.$this->data['typeBusiness']->getId());
+        self::assertCount(2, $crawler->filter('tbody tr')); self::assertSelectorTextContains('tbody', 'Type produit démo');
         // Liste des produits : tableau simple, filtre client, recherche sur le nom du client ou la désignation.
         $crawler = $browser->request('GET', '/products?client='.$client->getId());
         $references = $crawler->filter('tbody tr td:first-child')->each(fn ($td) => trim($td->text()));
@@ -216,6 +335,31 @@ class ApplicationTest extends WebTestCase
         $crawler = $browser->request('GET', '/configurations/new');
         $options = $crawler->filter('select[name="configuration_production[produit]"] optgroup[label="'.$client->getNomClient().'"] option')->each(fn ($o) => $o->attr('value'));
         self::assertSame([(string) $this->data['a']->getId(), (string) $this->data['b']->getId()], $options);
+    }
+
+    /** « Nouveau produit » à partir d’un produit existant : nouvelle référence obligatoire et unique, puis fiche du nouveau produit. */
+    public function testNewProductFromExistingProduct(): void
+    {
+        $browser = $this->createAuthenticatedBrowser(); $browser->catchExceptions(false); $this->prepareData();
+        $a = $this->data['a'];
+        // Plus de bouton sur la fiche produit : la copie part de « Nouveau produit ».
+        $browser->request('GET', '/products/'.$a->getId());
+        self::assertSelectorNotExists('a[href="/products/'.$a->getId().'/copy"]');
+        $browser->request('GET', '/products/new');
+        self::assertSelectorExists('#copy-source optgroup[label="'.$a->getClient()->getNomClient().'"] option[value="'.$a->getId().'"]');
+        $browser->request('GET', '/products/new/from'); self::assertResponseRedirects('/products/new');
+        $browser->request('GET', '/products/new/from?produit='.$a->getId()); self::assertResponseRedirects('/products/'.$a->getId().'/copy');
+        $browser->followRedirect();
+        self::assertSelectorTextContains('h1', 'Nouveau produit à partir de '.$a->getReference());
+        self::assertSelectorTextContains('.details', 'Configurations (1)');
+        // Référence déjà prise : refusée.
+        $browser->submitForm('Enregistrer', ['product_copy[reference]' => $this->data['b']->getReference()]);
+        self::assertResponseStatusCodeSame(422); self::assertSelectorTextContains('body', 'Cette référence existe déjà');
+        $browser->submitForm('Enregistrer', ['product_copy[reference]' => $a->getReference().'-R']);
+        self::assertResponseRedirects(); $browser->followRedirect();
+        self::assertSelectorTextContains('h1', 'Produit '.$a->getReference().'-R');
+        self::assertSelectorTextContains('body', 'créé par copie de '.$a->getReference());
+        self::assertAnySelectorTextContains('h2', 'Amalgamé avec (1)');
     }
 
     public function testClientPageListsItsProductsWithCounter(): void

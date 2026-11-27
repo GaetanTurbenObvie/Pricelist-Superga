@@ -16,20 +16,20 @@ La branche `dev` sert aux livraisons de recette. Après validation de tous les s
 | Sprint | Contenu |
 |---|---|
 | 1 | Socle applicatif, connexion Entra ID, contrôle du groupe autorisé |
-| 2 | Clients, produits (référence unique), amalgames entre produits d’un même client |
-| 3 | Référentiels (types d’OF, sites, palliers de production, types de vente) et configurations de production |
+| 2 | Clients, produits (référence unique), amalgames entre produits d’un même client, copie d’un produit |
+| 3 | Référentiels (types d’OF, sites, palliers de production, types de vente, types de produit, types de business) et configurations de production |
 | 4 | Price list : une par configuration, tarifs datés composés de plusieurs éléments du prix (types de vente), tarif en vigueur, à venir, précédents |
-| 5 | Tableau de bord, harmonisation des écrans, parcours complets testés, livraison V1 |
-
-`APP_SPRINT` (1 à 5) limite les écrans accessibles au périmètre livré : un écran d’un sprint ultérieur affiche une page « disponible au sprint N ».
+| 5 | Pas de page d’accueil ni de tableau de bord : arrivée sur le premier espace du menu, harmonisation des écrans, parcours complets testés, livraison V1 |
 
 ### Règles tarifaires
 
 - Une configuration de production (produit + type d’OF + pallier) a **une seule price list**. « Nouveau tarif » ne propose que les configurations qui n’en ont pas encore.
 - Un **tarif** est une version complète de la price list : tous les **éléments du prix** (type de vente et montant, 3 décimales au plus) qui s’appliquent à partir d’une même **date de début de validité**.
-- Chaque type de vente est **unitaire** (montant par unité) ou **global** (montant global, ex. réglage). Le prix de vente unitaire additionne tous les éléments ; un élément global y est réparti automatiquement sur la quantité conditionnée du pallier de la configuration (250 € ÷ 10 000 UC = 0,025 €).
+- **Fabrication** (au palier : coût au palier de production) et **Conditionnement** (unitaire) sont figés par l’application : ni modifiables ni supprimables. Tous les autres types de vente sont des frais annexes, **unitaires** (montant par unité) ou **globaux** (montant global, ex. réglage).
+- Le tarif affiche le prix par élément et deux prix : le **prix de vente unitaire** additionne les éléments unitaires, le **prix de vente global** les éléments globaux. Un montant global n’est jamais divisé par la quantité du pallier. La Fabrication reste sur sa ligne, dans aucun des deux prix.
 - Le tarif en vigueur est le dernier commencé ; il reste appliqué jusqu’au début du suivant (aucune date de fin). Les tarifs passés restent consultables dans « Tarifs précédents ».
-- Changer les prix se fait depuis la price list, avec « Programmer un tarif » : on reprend le dernier tarif, on change les montants, on ajoute ou on retire des éléments, à partir d’une date postérieure au tarif en vigueur. Un tarif à venir ressaisi à la même date est remplacé ; le tarif en vigueur et les tarifs passés ne sont jamais réécrits.
+- Changer les prix se fait depuis la price list, avec « Programmer un tarif » : on reprend le dernier tarif, on change les montants, on ajoute ou on retire des éléments, à partir d’une date après le début du tarif en vigueur, **future ou passée** (tarif du 1er février oublié et saisi le 5 : le tarif en vigueur s’applique jusqu’au 1er). Un tarif à venir se modifie (« Modifier » : sa date peut être avancée, même avant aujourd’hui, mais après le début du tarif en vigueur ; il devient alors le tarif en vigueur), ou se remplace en le ressaisissant à la même date. Les tarifs précédents ne se modifient jamais.
+- Seul le **tarif en vigueur** se corrige, avec « Corriger », quand sa saisie est fausse : montants, ou date de début (saisi au 01/11 au lieu du 15/10). La date va du lendemain du début du tarif précédent à aujourd’hui. La saisie fausse est marquée « corrigé le … » et reste dans « Tarifs précédents », la correction s’applique à sa place. Rien n’est réécrit, car des commandes ont pu être passées à l’ancien prix.
 
 ## Prérequis
 
@@ -57,7 +57,6 @@ Les valeurs propres à chaque poste ou serveur se placent dans `.env.local` (jam
 | Variable | Rôle |
 |---|---|
 | `APP_SECRET` | Secret Symfony (chaîne aléatoire) |
-| `APP_SPRINT` | Périmètre affiché, de 1 à 5 |
 | `DATABASE_URL` | Connexion PostgreSQL, par exemple `postgresql://utilisateur:motdepasse@127.0.0.1:5432/price_list?serverVersion=18&charset=utf8` |
 | `ENTRA_TENANT_ID` | ID de l’annuaire (tenant) Entra |
 | `ENTRA_CLIENT_ID` | ID de l’application inscrite dans Entra |
@@ -105,8 +104,9 @@ Contrôles avant livraison : `php bin/console lint:twig templates`, `php bin/con
 ## Organisation du code
 
 - `src/Service/Catalog.php` : définition des écrans de liste partagés (colonnes, recherche, filtres, tris) ;
-- `src/Service/PriceSheets.php` : price list d’une configuration (tarif en vigueur, tarifs à venir, tarifs précédents, prix de vente unitaire) ;
+- `src/Service/PriceSheets.php` : price list d’une configuration (tarif en vigueur, tarifs à venir, tarifs précédents, prix de vente unitaire et global) ;
 - `src/Service/PriceResolver.php` : jour de référence des tarifs (Europe/Paris) ;
 - `src/Service/ProductAmalgameManager.php`, `ReferenceManager.php` : amalgames réciproques, suppression refusée d’un référentiel utilisé ;
+- `src/Service/ProductCopier.php` : « Nouveau produit » à partir d’un produit existant, sous une nouvelle référence (même client), avec ses informations, ses configurations, le tarif en vigueur et les tarifs à venir de chacune (pas l’historique), ses amalgames et un amalgame avec l’original ;
 - `src/Security/` : connexion Entra ID (OpenID Connect) et contrôle du groupe ;
 - `migrations/` : historique du schéma PostgreSQL.

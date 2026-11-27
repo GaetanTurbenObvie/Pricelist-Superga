@@ -25,8 +25,6 @@ class PriceListType extends AbstractType
     {
         $builder->add('configuration', EntityType::class, ['label' => 'Configuration de production', 'required' => true, 'class' => ConfigurationProduction::class, 'placeholder' => 'Choisir…',
             'disabled' => $options['locked'],
-            // Quantité du pallier : le formulaire y répartit les éléments globaux pour afficher le prix de vente.
-            'choice_attr' => fn (ConfigurationProduction $c) => ['data-quantite' => (string) ($c->getPallierProduction()?->getQuantiteConditionnee() ?? 0)],
             // Configurations regroupées par client dans la liste, comme les produits d’une configuration.
             'group_by' => fn (ConfigurationProduction $c) => (string) $c->getProduit()?->getClient(),
             'query_builder' => $options['locked'] ? null : fn (EntityRepository $r) => $this->prices->unpricedConfigurations($r)]);

@@ -18,12 +18,8 @@
             </a>
             <nav aria-label="Navigation principale">
                 {% set route = app.request.attributes.get('_route') %}
-                {% for name, label in {'home': 'Accueil', 'products': 'Produits', 'configurations': 'Configurations', 'prices': 'Tarifs', 'clients': 'Clients', 'reference_list': 'Référentiels'} %}
-                    {% if sprint_scope.isAvailable(name) %}
-                    <a href="{{ path(name) }}" class="{{ (name == 'home' ? route == name : route starts with (name == 'reference_list' ? 'reference_' : name)) ? 'selected' : '' }}">{{ ui.icon(name) }}<span>{{ label }}</span></a>
-                    {% else %}
-                    <span class="nav-upcoming" aria-disabled="true">{{ ui.icon(name) }}<span>{{ label }}<small>À venir · Sprint {{ sprint_scope.requiredSprint(name) }}</small></span></span>
-                    {% endif %}
+                {% for name, label in constant('App\\Service\\Navigation::SPACES') %}
+                    <a href="{{ path(name) }}" class="{{ route starts with (name == 'reference_list' ? 'reference_' : name) ? 'selected' : '' }}">{{ ui.icon(name) }}<span>{{ label }}</span></a>
                 {% endfor %}
             </nav>
             <div class="sidebar-session">

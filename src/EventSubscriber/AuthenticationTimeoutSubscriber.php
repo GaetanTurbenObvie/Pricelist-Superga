@@ -9,6 +9,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
+use Symfony\Component\Security\Http\Event\LoginSuccessEvent;
 
 /**
  * Expire la session après dix minutes d’inactivité sur les requêtes principales.
@@ -28,7 +29,18 @@ final class AuthenticationTimeoutSubscriber implements EventSubscriberInterface
     public static function getSubscribedEvents(): array
     {
         // Exécuter après le firewall pour disposer de l’utilisateur restauré depuis la session.
-        return [KernelEvents::REQUEST => ['onKernelRequest', -10]];
+        return [KernelEvents::REQUEST => ['onKernelRequest', -10], LoginSuccessEvent::class => 'onLoginSuccess'];
+    }
+
+    /**
+     * Une connexion réussie repart d’une activité « maintenant ». Sinon la session reprend l’heure
+     * de l’ancienne session (migrée à la connexion) et la première page renvoie aussitôt vers la connexion.
+     */
+    public function onLoginSuccess(LoginSuccessEvent $event): void
+    {
+        if ($event->getRequest()->hasSession()) {
+            $event->getRequest()->getSession()->set(self::LAST_ACTIVITY_KEY, time());
+        }
     }
 
     public function onKernelRequest(RequestEvent $event): void

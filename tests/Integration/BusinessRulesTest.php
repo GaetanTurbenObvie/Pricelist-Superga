@@ -3,7 +3,6 @@
 namespace App\Tests\Integration;
 
 use App\Entity\{Client, PriceList, Produit, ProduitAmalgame};
-use App\Enum\{ProductType, BusinessType};
 use App\Service\{ProductDeletionManager, ProductAmalgameManager, ReferenceManager};
 use App\Repository\{PriceListRepository, ProduitAmalgameRepository};
 use App\Tests\Support\PostgresqlData;
@@ -25,7 +24,7 @@ class BusinessRulesTest extends KernelTestCase
 
     private function productOf(Client $client, string $suffix): Produit
     {
-        $product = (new Produit())->setReference('TEST-'.bin2hex(random_bytes(5)).'-'.$suffix)->setDesignation('Produit '.$suffix)->setClient($client)->setTypeProduit(ProductType::Soin)->setTypeBusiness(BusinessType::FullService);
+        $product = (new Produit())->setReference('TEST-'.bin2hex(random_bytes(5)).'-'.$suffix)->setDesignation('Produit '.$suffix)->setClient($client)->setTypeProduit($this->data['typeProduit'])->setTypeBusiness($this->data['typeBusiness']);
         $this->em->persist($product); $this->em->flush();
         return $product;
     }
@@ -196,6 +195,86 @@ class BusinessRulesTest extends KernelTestCase
         self::assertNull($this->em->find(\App\Entity\Site::class, $id));
         $this->expectException(\DomainException::class);
         $manager->delete($this->data['site']);
+    }
+
+    /** Copie d’un produit : même client, mêmes informations et configurations, tarif en vigueur et à venir (pas l’historique), mêmes amalgames + l’original. */
+    public function testProductCopyTakesConfigurationsCurrentAndUpcomingPricesAndAmalgames(): void
+    {
+        $a = $this->data['a'];
+        $this->amalgames()->add($a, $this->data['b']);
+        $this->price('2025-01-01', '0.90');
+        $this->price('2026-09-01', '1.00');
+        $this->price('2099-01-01', '1.10');
+        $copier = self::getContainer()->get(\App\Service\ProductCopier::class);
+        self::assertSame(2, $copier->summary($a)['tarifs']);
+        $copy = $copier->prepare($a)->setReference($a->getReference().'-B');
+        $copier->copy($a, $copy);
+        $id = $copy->getId();
+        $this->em->clear();
+
+        $copy = $this->em->find(Produit::class, $id);
+        $a = $this->em->find(Produit::class, $this->data['a']->getId());
+        self::assertSame($a->getClient()->getId(), $copy->getClient()->getId());
+        self::assertSame([$a->getDesignation(), $a->getTypeProduit()->getId(), $a->getTypeBusiness()->getId(), $a->getTolerancePlusMoins()],
+            [$copy->getDesignation(), $copy->getTypeProduit()->getId(), $copy->getTypeBusiness()->getId(), $copy->getTolerancePlusMoins()]);
+        $configurations = $this->em->getRepository(\App\Entity\ConfigurationProduction::class)->findBy(['produit' => $copy]);
+        self::assertCount(1, $configurations);
+        self::assertSame($this->data['configuration']->getTypeOf()->getId(), $configurations[0]->getTypeOf()->getId());
+        self::assertSame($this->data['configuration']->getPallierProduction()->getId(), $configurations[0]->getPallierProduction()->getId());
+        // Tarif en vigueur et tarif à venir, avec leurs dates ; pas l’historique de 2025.
+        $prices = $this->em->getRepository(PriceList::class)->findBy(['configurationProduction' => $configurations[0]], ['dateDebutValidite' => 'ASC']);
+        self::assertSame(['2026-09-01' => '1.000000', '2099-01-01' => '1.100000'], array_combine(array_map(fn (PriceList $p) => $p->getDateDebutValidite()->format('Y-m-d'), $prices), array_map(fn (PriceList $p) => $p->getTarifUnitaire(), $prices)));
+        // Amalgamé avec les mêmes produits que l’original, et avec l’original.
+        $partners = array_map(fn (Produit $p) => $p->getId(), self::getContainer()->get(ProduitAmalgameRepository::class)->amalgamatedWith($copy));
+        sort($partners);
+        self::assertSame([$this->data['a']->getId(), $this->data['b']->getId()], $partners);
+        self::assertTrue($copy->isAmalgamable());
+    }
+
+    /** Revue du sprint 3 : types de produit et de business en référentiel ; libellé unique, suppression refusée tant qu’un produit l’utilise. */
+    public function testProductAndBusinessTypesAreReferences(): void
+    {
+        $validator = self::getContainer()->get('validator');
+        // Valeurs proposées jusqu’ici, reprises par la migration.
+        $produits = $this->em->getRepository(\App\Entity\TypeProduit::class);
+        foreach (['Soin', 'Parfum', 'Copack'] as $libelle) { self::assertNotNull($produits->findOneBy(['libelle' => $libelle]), $libelle); }
+        foreach (['Contract Manufacturing', 'Full Service'] as $libelle) { self::assertNotNull($this->em->getRepository(\App\Entity\TypeBusiness::class)->findOneBy(['libelle' => $libelle]), $libelle); }
+        // Nouvelle valeur : ajoutée sans toucher au code ; un doublon (casse, accents, espaces) est refusé.
+        $maquillage = (new \App\Entity\TypeProduit())->setLibelle('Maquillage');
+        self::assertCount(0, $validator->validate($maquillage));
+        self::assertGreaterThan(0, count($validator->validate((new \App\Entity\TypeProduit())->setLibelle('  soin '))));
+        self::assertGreaterThan(0, count($validator->validate((new \App\Entity\TypeBusiness())->setLibelle('full  service'))));
+        $this->em->persist($maquillage); $this->em->flush();
+        $product = $this->productOf($this->data['client'], 'MAQ')->setTypeProduit($maquillage); $this->em->flush();
+        self::assertSame('Maquillage', (string) $this->em->getRepository(Produit::class)->find($product->getId())->getTypeProduit());
+        $manager = self::getContainer()->get(ReferenceManager::class);
+        try { $manager->delete($this->data['typeBusiness']); self::fail('Type de business utilisé : suppression refusée.'); }
+        catch (\DomainException) {}
+        $free = (new \App\Entity\TypeBusiness())->setLibelle('Libre démo'); $this->em->persist($free); $this->em->flush();
+        $manager->delete($free);
+        $this->expectException(\DomainException::class);
+        $manager->delete($maquillage);
+    }
+
+    /** Revue du sprint 3 : Fabrication figée au palier, Conditionnement figé en unitaire ; ni modifiables ni supprimables, pas de doublon. */
+    public function testFabricationAndConditionnementAreFixed(): void
+    {
+        $types = $this->em->getRepository(\App\Entity\TypeVenteProduit::class);
+        $fabrication = $types->findOneBy(['libelle' => 'Fabrication']);
+        $conditionnement = $types->findOneBy(['libelle' => 'Conditionnement']);
+        self::assertTrue($fabrication->isFige()); self::assertSame(\App\Enum\ModeTypeVente::Palier, $fabrication->getMode());
+        self::assertSame('Coût au palier de production', $fabrication->getDescription());
+        self::assertTrue($conditionnement->isFige()); self::assertSame(\App\Enum\ModeTypeVente::Unitaire, $conditionnement->getMode());
+        self::assertFalse($this->data['sale']->isFige());
+        $validator = self::getContainer()->get('validator');
+        // Pas de second « Fabrication », même écrit autrement.
+        self::assertGreaterThan(0, count($validator->validate((new \App\Entity\TypeVenteProduit())->setLibelle('fabrication'))));
+        // Le mode palier n’appartient qu’à la Fabrication : un frais annexe est unitaire ou global.
+        $annexe = (new \App\Entity\TypeVenteProduit())->setLibelle('Frais annexe démo')->setMode(\App\Enum\ModeTypeVente::Palier);
+        self::assertSame(['mode'], array_map(fn ($v) => $v->getPropertyPath(), iterator_to_array($validator->validate($annexe))));
+        self::assertCount(0, $validator->validate($annexe->setMode(\App\Enum\ModeTypeVente::Global)));
+        $this->expectException(\DomainException::class);
+        self::getContainer()->get(ReferenceManager::class)->delete($fabrication);
     }
 
     /** Type de vente : unitaire par défaut, global possible ; le mode est conservé en base. */

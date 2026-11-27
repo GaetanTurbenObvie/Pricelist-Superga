@@ -3,7 +3,6 @@
 namespace App\Repository;
 
 use App\Entity\TypeVenteProduit;
-use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -15,5 +14,19 @@ class TypeVenteProduitRepository extends CatalogRepository
     {
         parent::__construct($registry, TypeVenteProduit::class);
     }
-}
 
+    /**
+     * Types de vente de même libellé pour UniqueEntity, sans tenir compte de la casse ni des accents.
+     *
+     * @param array{libelle: string} $criteria
+     *
+     * @return list<TypeVenteProduit>
+     */
+    public function findSameLibelle(array $criteria): array
+    {
+        return $this->createQueryBuilder('t')
+            ->where('SANS_ACCENT(t.libelle) = :libelle')
+            ->setParameter('libelle', \App\Doctrine\SansAccent::fold((string) $criteria['libelle']))
+            ->getQuery()->getResult();
+    }
+}

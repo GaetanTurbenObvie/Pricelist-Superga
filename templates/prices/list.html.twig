@@ -1,5 +1,5 @@
 {# Liste des tarifs : une ligne par configuration tarifée (sa price list), avec le prix de vente unitaire
-   du tarif en vigueur et le prochain tarif. Même comportement que les autres listes (recherche à la saisie, Filtres). #}
+   et le prix de vente global du tarif en vigueur (revue du sprint 3), et le prochain tarif. Même comportement que les autres listes (recherche à la saisie, Filtres). #}
 {% extends 'base.html.twig' %}
 {% import 'shared/icons.html.twig' as ui %}
 {% block title %}Tarifs · Web Price List{% endblock %}
@@ -37,7 +37,7 @@
 </form>
 <div id="list-results">
 <div class="table-wrap">
-<table>
+<table class="price-list-table">
 <thead>
 <tr>
 <th>Référence</th>
@@ -46,7 +46,8 @@
 <th>Type d’OF</th>
 <th>Pallier de production</th>
 <th>Éléments du prix</th>
-<th>Prix de vente actuel</th>
+<th class="wrap">Prix de vente <br>unitaire</th>
+<th class="wrap">Prix de vente <br>global</th>
 <th>Depuis</th>
 <th>Prochain tarif</th>
 <th>Actions</th>
@@ -55,15 +56,16 @@
 <tbody>
 {% for config in items %}{% set sheet = sheets[config.id] %}{% set shown = sheet.current ?? sheet.next %}
 <tr>
-<td><a class="primary-link" href="{{ path('prices_configuration', {id:config.id}) }}">{{ config.produit.reference }}</a></td>
+<td class="nowrap"><a class="primary-link" href="{{ path('prices_configuration', {id:config.id}) }}">{{ config.produit.reference }}</a></td>
 <td>{{ config.produit.designation }}</td>
-<td>{{ config.produit.client }}</td>
-<td>{{ config.typeOf }}</td>
-<td>{{ config.pallierProduction }}</td>
-<td>{{ shown ? shown.prices|map(p => p.typeVenteProduit.libelle)|join(', ') : '—' }}</td>
+<td class="client">{{ config.produit.client }}</td>
+<td class="type-of">{{ config.typeOf }}</td>
+<td class="pallier">{{ config.pallierProduction }}</td>
+<td class="elements">{{ shown ? shown.prices|map(p => p.typeVenteProduit.libelle)|join(', ') : '—' }}</td>
 <td class="amount">{{ sheet.current and sheet.current.total is not null ? sheet.current.total|price_amount ~ ' €' : '—' }}</td>
-<td>{{ sheet.current ? sheet.current.date|date('d/m/Y') : '—' }}</td>
-<td>{% if sheet.next %}{{ sheet.next.total is not null ? sheet.next.total|price_amount ~ ' €' : '—' }}<small class="context">au {{ sheet.next.date|date('d/m/Y') }}</small>{% else %}—{% endif %}</td>
+<td class="amount">{{ sheet.current and sheet.current.totalGlobal is not null ? sheet.current.totalGlobal|price_amount ~ ' €' : '—' }}</td>
+<td class="nowrap">{{ sheet.current ? sheet.current.date|date('d/m/Y') : '—' }}</td>
+<td class="next-price">{% if sheet.next %}{% if sheet.next.total is not null %}<span><strong>{{ sheet.next.total|price_amount }} €</strong> Unitaire</span>{% endif %}{% if sheet.next.totalGlobal is not null %}<span><strong>{{ sheet.next.totalGlobal|price_amount }} €</strong> Global</span>{% endif %}<span><small>au {{ sheet.next.date|date('d/m/Y') }}</small></span>{% else %}—{% endif %}</td>
 <td>
 <div class="actions">
 <a class="button small secondary" href="{{ path('prices_configuration', {id:config.id}) }}">{{ ui.icon('eye') }}Voir</a>
@@ -72,7 +74,7 @@
 </tr>
 {% else %}
 <tr>
-<td colspan="10" class="empty">Aucun tarif.</td>
+<td colspan="11" class="empty">Aucun tarif.</td>
 </tr>
 {% endfor %}
 </tbody>

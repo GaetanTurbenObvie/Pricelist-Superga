@@ -2,7 +2,6 @@
 
 namespace App\Entity;
 
-use App\Enum\{ProductType, BusinessType};
 use App\Repository\ClientRepository;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;

@@ -56,8 +56,9 @@ class EntityFormsTest extends KernelTestCase
         $factory = self::getContainer()->get(FormFactoryInterface::class);
         $type = new TypeVenteProduit();
         $form = $factory->create(TypeVenteProduitType::class, $type, ['csrf_protection' => false]);
+        // Le mode palier est réservé à la Fabrication figée : il n’est pas proposé.
         self::assertSame(['Unitaire', 'Global'], array_map(fn ($choice) => $choice->value, $form->get('mode')->getConfig()->getOption('choices')));
-        $form->submit(['libelle' => 'Réglage', 'mode' => 'Global', 'description' => '']);
+        $form->submit(['libelle' => 'Réglage formulaire', 'mode' => 'Global', 'description' => '']);
         self::assertTrue($form->isValid()); self::assertSame(ModeTypeVente::Global, $type->getMode());
     }
 

@@ -43,6 +43,20 @@ class AuthenticationTimeoutSubscriberTest extends TestCase
         self::assertNotNull($tokenStorage->getToken());
     }
 
+    /** Reconnexion après une longue absence : l’ancienne activité ne doit pas déconnecter dès la première page. */
+    public function testLoginSuccessResetsActivityOfPreviousSession(): void
+    {
+        [$subscriber, $event, $session, $tokenStorage] = $this->createAuthenticatedRequest(time() - 7200);
+        $authenticator = $this->createStub(\Symfony\Component\Security\Http\Authenticator\AuthenticatorInterface::class);
+        $passport = new \Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPassport(new \Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge('shared_user'));
+        $subscriber->onLoginSuccess(new \Symfony\Component\Security\Http\Event\LoginSuccessEvent($authenticator, $passport, $tokenStorage->getToken(), $event->getRequest(), null, 'main'));
+
+        $subscriber->onKernelRequest($event);
+
+        self::assertNull($event->getResponse());
+        self::assertNotNull($tokenStorage->getToken());
+    }
+
     /** @return array{AuthenticationTimeoutSubscriber, RequestEvent, Session, TokenStorage} */
     private function createAuthenticatedRequest(int $lastActivity): array
     {

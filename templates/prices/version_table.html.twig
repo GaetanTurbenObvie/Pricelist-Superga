@@ -1,0 +1,19 @@
+{# Détail d’un tarif (price list d’une configuration, fiche configuration) : le prix par élément, puis deux prix.
+   Revue du sprint 3 : prix de vente unitaire = éléments unitaires ; prix de vente global = éléments globaux, jamais divisés.
+   La Fabrication est au palier (coût au palier de production) : elle reste sur sa ligne, hors des deux prix.
+   « since » : date ajoutée au libellé du prix de vente unitaire (fiche configuration). #}
+<div class="table-wrap">
+<table>
+<thead><tr><th>Élément du prix</th><th>Mode</th><th>Montant</th></tr></thead>
+<tbody>
+{% for line in version.lines %}
+<tr><td>{{ line.price.typeVenteProduit }}</td><td>{{ line.mode.value == 'Palier' ? 'Au palier' : line.mode.value }}</td>
+<td class="amount">{{ line.price.tarifUnitaire|price_amount }} €{% if line.mode.value == 'Palier' %}<small class="context">{{ line.price.typeVenteProduit.description ?: 'Coût au palier de production' }}</small>{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+<tfoot>
+<tr class="total-row"><td colspan="2">Prix de vente unitaire{{ since is defined ? ', depuis le ' ~ since|date('d/m/Y') : '' }}</td><td class="amount">{{ version.total is not null ? version.total|price_amount ~ ' €' : '—' }}</td></tr>
+<tr class="total-row"><td colspan="2">Prix de vente global</td><td class="amount">{{ version.totalGlobal is not null ? version.totalGlobal|price_amount ~ ' €' : '—' }}</td></tr>
+</tfoot>
+</table>
+</div>

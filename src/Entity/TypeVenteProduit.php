@@ -6,15 +6,20 @@ use App\Enum\ModeTypeVente;
 use App\Repository\TypeVenteProduitRepository;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 
 /**
  * Type de vente : un élément qui constitue le prix de vente (fabrication, conditionnement, contrôle AC, transport…).
- * Liste ouverte, alimentée librement dans les référentiels ; chaque type est unitaire ou global.
- * Un tarif associe une configuration à un type de vente ; ReferenceManager refuse la suppression d’une valeur utilisée.
+ * Revue du sprint 3 : « Fabrication » (mode palier, coût au palier de production) et « Conditionnement » (unitaire)
+ * sont figés par l’application ; tous les autres sont des frais annexes créés par les utilisateurs, unitaires ou globaux.
+ * Libellé unique sans tenir compte de la casse ni des accents : pas deux « Fabrication ».
+ * Un tarif associe une configuration à un type de vente ; ReferenceManager refuse la suppression d’une valeur utilisée ou figée.
  */
 #[ORM\Entity(repositoryClass: TypeVenteProduitRepository::class)]
 #[ORM\Table(name: 'type_vente_produit')]
+#[ORM\UniqueConstraint(name: 'uniq_type_vente_libelle', columns: ['libelle'])]
+#[UniqueEntity(fields: ['libelle'], repositoryMethod: 'findSameLibelle', message: 'Ce type de vente existe déjà.')]
 class TypeVenteProduit
 {
     #[ORM\Id]
@@ -38,7 +43,8 @@ class TypeVenteProduit
     }
     public function setLibelle(string $value): self
     {
-        $this->libelle = $value;
+        // Espaces superflus retirés : « Contrôle  AC » et « Contrôle AC » désignent le même type.
+        $this->libelle = trim(preg_replace('/\s+/u', ' ', $value));
         return $this;
     }
 
@@ -69,9 +75,26 @@ class TypeVenteProduit
         return $this;
     }
 
+    /** Fabrication et Conditionnement : créés par l’application (migration), ni modifiables ni supprimables. */
+    #[ORM\Column(name: 'fige', type: 'boolean', nullable: false, options: ['default' => false])]
+    private bool $fige = false;
+
+    public function isFige(): bool
+    {
+        return $this->fige;
+    }
+
+    /** Le mode palier n’appartient qu’à la Fabrication figée : un frais annexe est unitaire ou global. */
+    #[Assert\Callback]
+    public function validateMode(ExecutionContextInterface $context): void
+    {
+        if (ModeTypeVente::Palier === $this->mode && !$this->fige) {
+            $context->buildViolation('Le mode palier est réservé à la Fabrication : choisissez unitaire ou global.')->atPath('mode')->addViolation();
+        }
+    }
+
     public function __toString(): string
     {
         return $this->libelle;
     }
 }
-

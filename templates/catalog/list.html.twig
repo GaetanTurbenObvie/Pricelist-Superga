@@ -20,7 +20,7 @@
 {% endif %}
 <section class="card">
 <form method="get" class="filters" role="search">
-<label class="search-field"><span class="sr-only">Recherche</span>{{ ui.icon('search') }}<input type="search" name="q" value="{{ app.request.query.get('q') }}" placeholder="{{ kind in ['products', 'configurations'] ? 'Rechercher par référence, désignation ou client…' : (kind == 'clients' ? 'Rechercher un client…' : ({'type-of': 'Rechercher un type d’OF…', 'sites': 'Rechercher un site…', 'palliers': 'Rechercher un pallier…','type-vente': 'Rechercher un type de vente…'}[kind] ?? 'Rechercher…')) }}">
+<label class="search-field"><span class="sr-only">Recherche</span>{{ ui.icon('search') }}<input type="search" name="q" value="{{ app.request.query.get('q') }}" placeholder="{{ kind in ['products', 'configurations'] ? 'Rechercher par référence, désignation ou client…' : (kind == 'clients' ? 'Rechercher un client…' : ({'types-produit': 'Rechercher un type de produit…', 'types-business': 'Rechercher un type de business…', 'type-of': 'Rechercher un type d’OF…', 'sites': 'Rechercher un site…', 'palliers': 'Rechercher un pallier…','type-vente': 'Rechercher un type de vente…'}[kind] ?? 'Rechercher…')) }}">
 </label>
 {% if filterOptions %}{% set activeFilters = filterOptions|keys|filter(f => app.request.query.get(f)) %}<button type="button" class="filter-toggle" aria-expanded="{{ activeFilters ? 'true' : 'false' }}" aria-controls="filter-fields">{{ ui.icon('filter') }}Filtres{% if activeFilters %}<span class="filter-count" title="Filtres actifs">{{ activeFilters|length }}</span>{% endif %}</button>{% endif %}
 {# Toutes les listes, comme sur les maquettes : pas de bouton « Rechercher » ni « Réinitialiser » ; recherche (dès 2 caractères)
@@ -78,6 +78,9 @@
 {% if kind == 'products' %}
 {# Maquette 02 révisée : la liste ouvre la fiche en consultation, d’où l’on modifie. #}
 <a class="button small secondary" href="{{ path('products_show', {id:item.id}) }}">{{ ui.icon('eye') }}Voir</a>
+{% elseif kind == 'type-vente' and item.fige %}
+{# Revue du sprint 3 : Fabrication et Conditionnement sont figés par l’application. #}
+<span class="context" title="Figé par l’application : ni modification ni suppression">Figé</span>
 {% else %}
 <a class="button small secondary" href="{{ reference ? path('reference_edit', {kind:kind,id:item.id}) : path(kind ~ '_edit', {id:item.id}) }}">{{ ui.icon('edit') }}Modifier</a>
 {% endif %}

@@ -8,6 +8,15 @@
     <div class="actions"><a class="button secondary" href="{{ reference ? path('reference_list',{kind:kind}) : (kind == 'products' and item.id ? path('products_show',{id:item.id}) : path(kind)) }}">{{ ui.icon('arrow') }}{{ reference ? 'Référentiels' : (kind == 'products' and item.id ? 'Fiche produit' : title) }}</a><button class="button" type="submit" form="editor-form">{{ ui.icon('save') }}Enregistrer</button></div>
 </header>
 {% if kind == 'products' %}<nav class="tabs"><a class="selected" href="{{ item.id ? path('products_edit',{id:item.id}) : path('products_new') }}">Informations</a>{% if item.id %}<a href="{{ path('products_amalgames',{id:item.id}) }}" data-save-before="amalgames">Amalgames</a>{% else %}{# Nouveau produit : le clic enregistre le produit puis ouvre l’onglet des amalgames. #}<a href="#" data-save-before="amalgames" title="Enregistre le produit puis ouvre ses amalgames">Amalgames</a>{% endif %}</nav>{% endif %}
+{# Nouveau produit : partir d’un produit existant (même produit, nouvelle référence), comme une vue créée à partir d’une autre. #}
+{% if kind == 'products' and not item.id and copySources %}
+<form method="get" action="{{ path('products_new_from') }}" id="copy-source-form" class="copy-source">
+<label for="copy-source">Partir d’un produit existant</label>
+<div class="copy-source-field"><select id="copy-source" name="produit"><option value="">Choisir…</option>{% for client, list in copySources %}<optgroup label="{{ client }}">{% for source in list %}<option value="{{ source.id }}">{{ source.reference }} — {{ source.designation }}</option>{% endfor %}</optgroup>{% endfor %}</select></div>
+<span class="context">Facultatif : reprend ses configurations, tarifs et amalgames, seule la référence change.</span>
+<noscript><button class="button small secondary" type="submit">Continuer</button></noscript>
+</form>
+{% endif %}
 <div class="{{ kind == 'clients' ? 'client-layout' : '' }}{{ kind == 'clients' and item.id ? ' two-columns' : '' }}">
 <section class="card form-card">
 {% if kind == 'clients' %}<h2>Informations du client</h2>{% endif %}
@@ -52,6 +61,16 @@ combo(document.getElementById('configuration_production_typeOf'), {searchable: t
 combo(document.getElementById('configuration_production_pallierProduction'), {searchable: true, placeholder: 'Rechercher un pallier (site, quantité, unité)…', empty: 'Aucun pallier trouvé.'});
 </script>
 {% endif %}
+{% if kind == 'products' and not item.id and copySources %}
+{% include 'shared/combo.html.twig' %}
+<script>
+// Le choix d’un produit ouvre directement l’écran « Nouveau produit à partir de … ».
+(function (select) {
+    combo(select, {searchable: true, placeholder: 'Rechercher un produit…', empty: 'Aucun produit trouvé.'});
+    select.addEventListener('change', function () { if (select.value) { select.form.submit(); } });
+})(document.getElementById('copy-source'));
+</script>
+{% endif %}
 {% if kind == 'products' %}
 <script>
 // Onglet « Amalgames » : si la fiche a été modifiée (ex. Amalgamable passé à Oui), l’enregistrer d’abord puis ouvrir l’onglet.
@@ -81,8 +100,8 @@ combo(document.getElementById('configuration_production_pallierProduction'), {se
 <label class="search-field"><span class="sr-only">Rechercher un produit du client</span>{{ ui.icon('search') }}<input type="search" placeholder="Rechercher par référence ou désignation…" autocomplete="off" data-filter="text"></label>
 <button type="button" class="filter-toggle" aria-expanded="false" aria-controls="client-products-fields">{{ ui.icon('filter') }}Filtres<span class="filter-count" hidden></span></button>
 <div class="filter-fields" id="client-products-fields" hidden>
-<label>Type produit<select data-filter="typeProduit"><option value="">Tous</option>{% for type in productTypes %}<option value="{{ type.value }}">{{ type.value }}</option>{% endfor %}</select></label>
-<label>Type business<select data-filter="typeBusiness"><option value="">Tous</option>{% for type in businessTypes %}<option value="{{ type.value }}">{{ type.value }}</option>{% endfor %}</select></label>
+<label>Type produit<select data-filter="typeProduit"><option value="">Tous</option>{% for type in productTypes %}<option value="{{ type.id }}">{{ type }}</option>{% endfor %}</select></label>
+<label>Type business<select data-filter="typeBusiness"><option value="">Tous</option>{% for type in businessTypes %}<option value="{{ type.id }}">{{ type }}</option>{% endfor %}</select></label>
 </div>
 </div>
 {% endif %}
@@ -99,11 +118,11 @@ combo(document.getElementById('configuration_production_pallierProduction'), {se
 </thead>
 <tbody>
 {% for product in products %}
-<tr data-type-produit="{{ product.typeProduit.value }}" data-type-business="{{ product.typeBusiness.value }}">
+<tr data-type-produit="{{ product.typeProduit.id }}" data-type-business="{{ product.typeBusiness.id }}">
 <td>{{ product.reference }}</td>
 <td>{{ product.designation }}</td>
-<td>{{ product.typeProduit.value }}</td>
-<td>{{ product.typeBusiness.value }}</td>
+<td>{{ product.typeProduit }}</td>
+<td>{{ product.typeBusiness }}</td>
 <td><a class="button small secondary" href="{{ path('products_show', {id: product.id}) }}">{{ ui.icon('eye') }}Voir</a></td>
 </tr>
 {% else %}

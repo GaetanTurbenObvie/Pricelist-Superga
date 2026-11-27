@@ -59,7 +59,13 @@ class CatalogController extends AbstractController
     #[Route('/references/{kind}/{id}/edit', name: 'reference_edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(Request $request, string $kind, int $id): Response
     {
-        return $this->editForm($request, $this->catalog->definition($kind), $this->find($kind, $id), false);
+        $entity = $this->find($kind, $id);
+        // Revue du sprint 3 : Fabrication (au palier) et Conditionnement (unitaire) sont figés par l’application.
+        if ($entity instanceof \App\Entity\TypeVenteProduit && $entity->isFige()) {
+            $this->addFlash('error', sprintf('« %s » est figé par l’application : il ne se modifie pas.', $entity));
+            return $this->redirectToRoute('reference_list', ['kind' => $kind]);
+        }
+        return $this->editForm($request, $this->catalog->definition($kind), $entity, false);
     }
 
     private function editForm(Request $request, array $definition, object $entity, bool $new): Response
@@ -113,13 +119,20 @@ class CatalogController extends AbstractController
                     'volume' => $number($p->getVolumeFabrique()).' '.$p->getUniteFabrication(), 'pertes' => number_format((float) $p->getPourcentageDePertes(), 1, ',', ' ').' %'];
             }
         }
-        return $this->render('catalog/form.html.twig', ['form' => $form, 'heading' => $title, 'item' => $entity, 'products' => $products, 'palliers' => $palliers, 'productTypes' => \App\Enum\ProductType::cases(), 'businessTypes' => \App\Enum\BusinessType::cases()] + $definition, new Response(status: $form->isSubmitted() ? 422 : 200));
+        // Nouveau produit : produits existants, groupés par client, pour en créer un à partir de l’un d’eux (copie).
+        $copySources = [];
+        if ($entity instanceof Produit && null === $entity->getId()) {
+            foreach ($this->em->createQuery('SELECT p, c FROM '.Produit::class.' p JOIN p.client c ORDER BY c.nomClient ASC, p.reference ASC')->getResult() as $source) {
+                $copySources[(string) $source->getClient()][] = $source;
+            }
+        }
+        return $this->render('catalog/form.html.twig', ['form' => $form, 'heading' => $title, 'copySources' => $copySources, 'item' => $entity, 'products' => $products, 'palliers' => $palliers, 'productTypes' => $this->em->getRepository(\App\Entity\TypeProduit::class)->findBy([], ['libelle' => 'ASC']), 'businessTypes' => $this->em->getRepository(\App\Entity\TypeBusiness::class)->findBy([], ['libelle' => 'ASC'])] + $definition, new Response(status: $form->isSubmitted() ? 422 : 200));
     }
 
     #[Route('/products/{id}', name: 'products_show', defaults: ['kind' => 'products'], requirements: ['id' => '\d+'], methods: ['GET'])]
     #[Route('/clients/{id}', name: 'clients_show', defaults: ['kind' => 'clients'], requirements: ['id' => '\d+'], methods: ['GET'])]
     #[Route('/configurations/{id}', name: 'configurations_show', defaults: ['kind' => 'configurations'], requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function show(string $kind, int $id, ProduitAmalgameRepository $relations, \App\Service\PriceSheets $sheets, \App\Service\SprintScope $scope): Response
+    public function show(string $kind, int $id, ProduitAmalgameRepository $relations, \App\Service\PriceSheets $sheets): Response
     {
         $entity = $this->find($kind, $id);
         if ($entity instanceof Produit) {
@@ -128,7 +141,7 @@ class CatalogController extends AbstractController
         }
         $products = 'clients' === $kind ? $this->catalog->repository('products')->findBy(['client' => $entity], ['reference' => 'ASC']) : [];
         // À partir du sprint 4 : la configuration affiche sa price list (point sprint 2 : « ils sont où mes prix ? »).
-        $sheet = $entity instanceof \App\Entity\ConfigurationProduction && $scope->isAvailable('prices') ? $sheets->forConfiguration($entity) : null;
+        $sheet = $entity instanceof \App\Entity\ConfigurationProduction ? $sheets->forConfiguration($entity) : null;
         return $this->render('catalog/show.html.twig', $this->catalog->definition($kind) + ['item' => $entity, 'products' => $products, 'sheet' => $sheet, 'heading' => 'configurations' === $kind ? 'Configuration de production' : (string) $entity]);
     }
 

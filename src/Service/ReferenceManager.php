@@ -6,7 +6,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 
 /**
- * Autorise la suppression d’un référentiel uniquement lorsqu’il n’est plus utilisé.
+ * Autorise la suppression d’un référentiel uniquement lorsqu’il n’est plus utilisé (jamais pour un type de vente figé).
  * Le contrôle préalable donne un message métier ; la clé étrangère reste la garantie finale.
  */
 class ReferenceManager
@@ -15,7 +15,12 @@ class ReferenceManager
 
     public function delete(object $reference): void
     {
+        if ($reference instanceof \App\Entity\TypeVenteProduit && $reference->isFige()) {
+            throw new \DomainException('Ce type de vente est figé par l’application et ne peut pas être supprimé.');
+        }
         $usage = match (true) {
+            $reference instanceof \App\Entity\TypeProduit => [\App\Entity\Produit::class, 'typeProduit'],
+            $reference instanceof \App\Entity\TypeBusiness => [\App\Entity\Produit::class, 'typeBusiness'],
             $reference instanceof \App\Entity\TypeOf => [\App\Entity\ConfigurationProduction::class, 'typeOf'],
             $reference instanceof \App\Entity\Site => [\App\Entity\PallierProduction::class, 'siteProduction'],
             $reference instanceof \App\Entity\PallierProduction => [\App\Entity\ConfigurationProduction::class, 'pallierProduction'],

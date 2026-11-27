@@ -1,7 +1,5 @@
 twig:
     file_name_pattern: '*.twig'
-    globals:
-        sprint_scope: '@App\Service\SprintScope'
 
 when@test:
     twig:

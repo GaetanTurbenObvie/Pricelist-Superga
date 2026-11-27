@@ -1,0 +1,26 @@
+{# Copie d’un produit : nouvelle référence ; tout le reste est repris de l’original (voir ProductCopier). #}
+{% extends 'base.html.twig' %}
+{% import 'shared/icons.html.twig' as ui %}
+{% block title %}Nouveau produit à partir de {{ source.reference }} · Web Price List{% endblock %}
+{% block body %}
+<header class="page-heading">
+<div><h1>Nouveau produit à partir de {{ source.reference }}</h1><p>{{ source.designation }} · {{ source.client }}</p></div>
+<div class="actions">
+<a class="button secondary" href="{{ path('products_new') }}">{{ ui.icon('arrow') }}Nouveau produit</a>
+<button class="button" type="submit" form="copy-form">{{ ui.icon('save') }}Enregistrer</button>
+</div>
+</header>
+<section class="card form-card">
+{{ form_start(form, {attr: {id: 'copy-form'}}) }}{{ form_errors(form) }}
+<div class="form-grid">{{ form_row(form.reference) }}</div>
+{{ form_end(form) }}
+<h2>Repris de {{ source.reference }}</h2>
+<p class="context field-hint">Le même produit, chez le même client ({{ source.client }}) : seule la référence change.</p>
+<dl class="details">
+<div><dt>Informations</dt><dd>Désignation, type produit, type business, tolérance, amalgamable</dd></div>
+<div><dt>Configurations ({{ configurations|length }})</dt><dd>{% for configuration in configurations %}{{ configuration.typeOf }} · {{ configuration.pallierProduction }}{{ not loop.last ? ' ; ' : '' }}{% else %}Aucune{% endfor %}</dd></div>
+<div><dt>Tarifs ({{ tarifs }})</dt><dd>Le tarif en vigueur et les tarifs à venir de chaque configuration, avec leurs dates ; pas l’historique.</dd></div>
+<div><dt>Amalgames</dt><dd>Amalgamé avec {{ source.reference }}{% for other in amalgames %}, {{ other.reference }}{% endfor %}.</dd></div>
+</dl>
+</section>
+{% endblock %}
