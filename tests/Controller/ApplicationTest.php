@@ -362,6 +362,49 @@ class ApplicationTest extends WebTestCase
         self::assertAnySelectorTextContains('h2', 'Amalgamé avec (1)');
     }
 
+    /** Export des tarifs : bouton dans Tarifs, filtres et période, fichier Excel avec une colonne par élément du prix. */
+    public function testPriceExportFiltersPeriodsAndDownloadsExcel(): void
+    {
+        $browser = $this->createAuthenticatedBrowser(); $browser->catchExceptions(false); $this->prepareData();
+        $this->price('2025-01-01', '0.90'); $this->price('2026-09-01', '1.00'); $this->price('2099-01-01', '1.10');
+        $browser->request('GET', '/prices');
+        self::assertSelectorExists('.page-heading a[href="/prices/export"]');
+        $client = $this->data['client']->getId();
+        $reference = $this->data['a']->getReference();
+        $count = function (array $query) use ($browser, $client): int {
+            $browser->request('GET', '/prices/export', $query + ['client' => $client]);
+            self::assertResponseIsSuccessful();
+            return intdiv($browser->getCrawler()->filter('.table-wrap tbody td.amount')->count(), 2);
+        };
+        // Par défaut : le tarif en vigueur aujourd'hui.
+        self::assertSame(1, $count([]));
+        self::assertSelectorTextContains('tbody', 'En vigueur');
+        self::assertSelectorTextContains('tbody', '1,00 €');
+        // En vigueur à une date passée, en vigueur + à venir, toute une période (historique compris).
+        self::assertSame(1, $count(['date' => '2025-06-01'])); self::assertSelectorTextContains('tbody', '0,90 €');
+        self::assertSame(2, $count(['mode' => 'avenir']));
+        self::assertSame(3, $count(['mode' => 'periode', 'date' => '2025-06-01']));
+        self::assertSame(2, $count(['mode' => 'periode', 'date' => '2026-10-01']));
+        // Filtres combinés : rien ne correspond.
+        self::assertSame(0, $count(['type_of' => '999999999']));
+        self::assertSelectorTextContains('tbody', 'Aucun tarif');
+
+        $browser->request('GET', '/prices/export/xlsx', ['client' => $client, 'mode' => 'avenir']);
+        self::assertResponseIsSuccessful();
+        self::assertResponseHeaderSame('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        // Nom explicite : période puis filtres choisis.
+        self::assertStringContainsString(rawurlencode('Tarifs en vigueur au '.(new \DateTimeImmutable('today', new \DateTimeZone('Europe/Paris')))->format('d-m-Y').' et à venir - Client démo test.xlsx'), (string) $browser->getResponse()->headers->get('Content-Disposition'));
+        $file = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($file, $browser->getInternalResponse()->getContent());
+        $zip = new \ZipArchive(); self::assertTrue($zip->open($file));
+        $sheet = $zip->getFromName('xl/worksheets/sheet1.xml'); $zip->close(); unlink($file);
+        foreach ([$reference, "Produit fini démo
+(unitaire)", "Prix de vente
+unitaire", 'Site démo', 'En vigueur', 'À venir', 'Client démo test'] as $text) {
+            self::assertStringContainsString(htmlspecialchars($text, ENT_XML1), $sheet);
+        }
+    }
+
     public function testClientPageListsItsProductsWithCounter(): void
     {
         $browser = $this->createAuthenticatedBrowser(); $browser->catchExceptions(false); $this->prepareData();

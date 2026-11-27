@@ -9,7 +9,10 @@
 <h1>Tarifs</h1>
 <p>Price lists actuelles et futures, par configuration</p>
 </div>
+<div class="actions">
+{% if export_enabled %}<a class="button secondary" href="{{ path('prices_export') }}">{{ ui.icon('download') }}Exporter</a>{% endif %}
 <a class="button" href="{{ path('prices_new') }}">{{ ui.icon('plus') }}Nouveau tarif</a>
+</div>
 </header>
 <section class="card">
 <form method="get" class="filters" role="search">

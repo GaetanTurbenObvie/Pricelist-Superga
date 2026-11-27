@@ -4,12 +4,15 @@
 (function (form) {
     const toggle = form.querySelector('.filter-toggle');
     const panel = document.getElementById('filter-fields');
-    if (!toggle || !panel) { return; }
-    toggle.addEventListener('click', function () {
-        const open = toggle.getAttribute('aria-expanded') !== 'true';
-        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        panel.hidden = !open;
-    });
+    if (!panel) { return; }
+    // Sans bouton « Filtres » (page d’export), les filtres restent affichés : seule la cohérence s’applique.
+    if (toggle) {
+        toggle.addEventListener('click', function () {
+            const open = toggle.getAttribute('aria-expanded') !== 'true';
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            panel.hidden = !open;
+        });
+    }
     // Filtres cohérents : chaque liste ne propose que les valeurs qui donnent au moins un résultat
     // avec les autres filtres choisis (combinaisons réelles fournies par le serveur).
     const facets = panel.dataset.facets ? JSON.parse(panel.dataset.facets) : null;

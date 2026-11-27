@@ -34,13 +34,13 @@ class PriceSheets
      *
      * @return array<int, array> indexé par identifiant de configuration
      */
-    public function forConfigurations(array $configurations): array
+    public function forConfigurations(array $configurations, ?\DateTimeInterface $date = null): array
     {
         $byConfiguration = [];
-        foreach ($this->prices->versionsOf($configurations) as $price) {
+        foreach ($configurations ? $this->prices->versionsOf($configurations) : [] as $price) {
             $byConfiguration[$price->getConfigurationProduction()->getId()][] = $price;
         }
-        $today = $this->resolver->today();
+        $today = $date ?? $this->resolver->today();
         $sheets = [];
         foreach ($configurations as $configuration) {
             $sheets[$configuration->getId()] = self::compose($configuration, $byConfiguration[$configuration->getId()] ?? [], $today);

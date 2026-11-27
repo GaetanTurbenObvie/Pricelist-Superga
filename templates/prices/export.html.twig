@@ -1,0 +1,80 @@
+{# Export Excel des tarifs : on filtre, on voit l’aperçu, on télécharge. Données préparées par PriceExport. #}
+{% extends 'base.html.twig' %}
+{% import 'shared/icons.html.twig' as ui %}
+{% block title %}Exporter les tarifs · Web Price List{% endblock %}
+{% block body %}
+{% set query = app.request.query.all %}
+{% set count = export.rows|length %}
+<header class="page-heading">
+<div>
+<h1>Exporter les tarifs</h1>
+<p>Choisissez les tarifs à exporter, puis téléchargez le fichier Excel</p>
+</div>
+<div class="actions">
+<a class="button secondary" href="{{ path('prices') }}">{{ ui.icon('arrow') }}Tarifs</a>
+{% if count %}<a class="button" href="{{ path('prices_export_xlsx', query) }}">{{ ui.icon('download') }}Télécharger Excel</a>{% endif %}
+</div>
+</header>
+<section class="card">
+<form method="get" class="filters export-filters" id="export-form">
+<div class="filter-fields" id="filter-fields" data-facets="{{ facets|json_encode }}">
+{% for name, option in options %}
+<label>{{ option[0] }}<select name="{{ name }}">
+<option value="">Tous</option>
+{% for item in option[1] %}<option value="{{ item.id }}" {{ filters[name] == item.id ? 'selected' : '' }}>{{ item }}</option>{% endfor %}
+</select></label>
+{% endfor %}
+</div>
+<div class="filter-fields export-period">
+<label>Tarifs à exporter<select name="mode">
+{% for key, label in modes %}<option value="{{ key }}" {{ mode == key ? 'selected' : '' }}>{{ label }}</option>{% endfor %}
+</select></label>
+<label>Date<input type="date" name="date" value="{{ date|date('Y-m-d', false) }}"></label>
+<a class="button small secondary" href="{{ path('prices_export') }}">Réinitialiser</a>
+<noscript><button class="button small secondary" type="submit">Appliquer</button></noscript>
+</div>
+{% include 'shared/filter_toggle.html.twig' %}
+</form>
+<script>
+// Les listes et la période s’appliquent dès qu’on les change.
+(function (form) { form.querySelectorAll('select, input[type="date"]').forEach(function (field) { field.addEventListener('change', function () { form.submit(); }); }); })(document.getElementById('export-form'));
+</script>
+
+<div class="table-wrap">
+<table class="price-list-table">
+<thead>
+<tr>
+<th>Référence</th>
+<th>Désignation</th>
+<th>Client</th>
+<th>Type d’OF</th>
+<th>Pallier de production</th>
+<th>Début</th>
+<th>Fin</th>
+<th>Statut</th>
+<th class="wrap">Prix de vente <br>unitaire</th>
+<th class="wrap">Prix de vente <br>global</th>
+</tr>
+</thead>
+<tbody>
+{% for row in export.rows|slice(0, 20) %}{% set c = row.configuration %}
+<tr>
+<td class="nowrap"><a class="primary-link" href="{{ path('prices_configuration', {id: c.id}) }}">{{ c.produit.reference }}</a></td>
+<td>{{ c.produit.designation }}</td>
+<td class="client">{{ c.produit.client }}</td>
+<td class="type-of">{{ c.typeOf }}</td>
+<td class="pallier">{{ c.pallierProduction }}</td>
+<td class="nowrap">{{ row.version.date|date('d/m/Y') }}</td>
+<td class="nowrap">{{ row.version.until ? row.version.until|date('d/m/Y') : '—' }}</td>
+<td class="nowrap">{{ row.status }}</td>
+<td class="amount">{{ row.version.total is not null ? row.version.total|price_amount ~ ' €' : '—' }}</td>
+<td class="amount">{{ row.version.totalGlobal is not null ? row.version.totalGlobal|price_amount ~ ' €' : '—' }}</td>
+</tr>
+{% else %}
+<tr><td colspan="10" class="empty">Aucun tarif ne correspond à ces filtres.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</section>
+{% endblock %}

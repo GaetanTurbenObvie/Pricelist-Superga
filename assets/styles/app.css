@@ -147,6 +147,14 @@ button.page-button:disabled { cursor: default; }
 .next-price span { display: block; white-space: nowrap; }
 .next-price strong { font-weight: 600; }
 .next-price small { color: var(--muted); font-size: 12px; }
+/* Export des tarifs : filtres toujours affichés, période et résumé. */
+.export-filters { gap: 10px; }
+.export-filters .filter-fields { gap: 10px; padding-top: 4px; }
+.export-period .button { min-height: 36px; }
+.export-filters .filter-fields label { min-width: 150px; font-size: 13px; margin-bottom: 0; }
+.export-filters .filter-fields select, .export-filters .filter-fields input { min-height: 36px; margin-top: 4px; padding: 6px 10px; font-size: 14px; }
+.export-filters .filter-fields select { max-width: 240px; }
+.export-period { flex-basis: 100%; }
 .badge { display: inline-flex; align-items: center; gap: 9px; padding: 6px 16px; border-radius: 22px; font-size: 14px; font-weight: 600; }
 .badge:before { content: ""; width: 11px; height: 11px; background: currentColor; border-radius: 50%; }
 .active { background: #e2f6eb; color: #16854b; }

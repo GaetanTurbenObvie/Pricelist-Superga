@@ -57,6 +57,7 @@ Les valeurs propres à chaque poste ou serveur se placent dans `.env.local` (jam
 | Variable | Rôle |
 |---|---|
 | `APP_SECRET` | Secret Symfony (chaîne aléatoire) |
+| `APP_EXPORT` | Export Excel des tarifs : `1` disponible, `0` masqué (présentation). Provisoire : remplacé par le groupe Entra « Export » |
 | `DATABASE_URL` | Connexion PostgreSQL, par exemple `postgresql://utilisateur:motdepasse@127.0.0.1:5432/price_list?serverVersion=18&charset=utf8` |
 | `ENTRA_TENANT_ID` | ID de l’annuaire (tenant) Entra |
 | `ENTRA_CLIENT_ID` | ID de l’application inscrite dans Entra |
@@ -107,6 +108,7 @@ Contrôles avant livraison : `php bin/console lint:twig templates`, `php bin/con
 - `src/Service/PriceSheets.php` : price list d’une configuration (tarif en vigueur, tarifs à venir, tarifs précédents, prix de vente unitaire et global) ;
 - `src/Service/PriceResolver.php` : jour de référence des tarifs (Europe/Paris) ;
 - `src/Service/ProductAmalgameManager.php`, `ReferenceManager.php` : amalgames réciproques, suppression refusée d’un référentiel utilisé ;
+- `src/Service/PriceExport.php` : export Excel des tarifs (bouton « Exporter » de la liste des tarifs), filtré par client, produit, types de produit et de business, type d’OF, site et palier ; tarif en vigueur à une date, avec ou sans les tarifs à venir, ou tous les tarifs depuis une date ; une colonne par élément du prix ;
 - `src/Service/ProductCopier.php` : « Nouveau produit » à partir d’un produit existant, sous une nouvelle référence (même client), avec ses informations, ses configurations, le tarif en vigueur et les tarifs à venir de chacune (pas l’historique), ses amalgames et un amalgame avec l’original ;
 - `src/Security/` : connexion Entra ID (OpenID Connect) et contrôle du groupe ;
 - `migrations/` : historique du schéma PostgreSQL.
