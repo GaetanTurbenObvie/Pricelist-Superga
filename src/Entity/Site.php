@@ -8,10 +8,10 @@ use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Site de production, choisi dans une liste par chaque pallier.
+ * Site de production, choisi dans une liste par chaque palier.
  * Référentiel pour qu’un même site ne soit jamais écrit de plusieurs façons (« Site A », « site  a »…) :
  * libellé unique sans tenir compte de la casse ni des espaces superflus.
- * ReferenceManager refuse la suppression d’un site utilisé par un pallier.
+ * ReferenceManager refuse la suppression d’un site utilisé par un palier.
  */
 #[ORM\Entity(repositoryClass: SiteRepository::class)]
 #[ORM\Table(name: 'site')]

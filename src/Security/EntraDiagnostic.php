@@ -18,7 +18,7 @@ final class EntraDiagnostic
     public function __construct(
         private LoggerInterface $logger,
         #[Autowire(env: 'ENTRA_TENANT_ID')] private string $tenantId,
-        #[Autowire(env: 'ENTRA_ALLOWED_GROUP_ID')] private string $groupId,
+        #[Autowire(param: 'app.entra_groups')] private array $groups,
     ) {
     }
 
@@ -38,10 +38,10 @@ final class EntraDiagnostic
     public function accessRefused(object $claims): void
     {
         [$level, $reason] = match (true) {
-            '' === $this->tenantId || '' === $this->groupId => ['error', 'ENTRA_TENANT_ID ou ENTRA_ALLOWED_GROUP_ID est vide dans la configuration.'],
+            '' === $this->tenantId || [] === array_filter($this->groups) => ['error', 'ENTRA_TENANT_ID ou toutes les variables ENTRA_GROUP_* sont vides dans la configuration.'],
             ($claims->tid ?? null) !== $this->tenantId => ['error', 'Le compte appartient à un autre annuaire que ENTRA_TENANT_ID : vérifier l’ID de l’annuaire (locataire).'],
             !\is_array($claims->groups ?? null) => ['error', 'Microsoft n’a envoyé aucune liste de groupes : ajouter la revendication « groups » (Configuration du jeton > Groupes de sécurité > ID de groupe), ou l’utilisateur appartient à trop de groupes.'],
-            !\in_array($this->groupId, $claims->groups, true) => ['info', 'Compte non membre du groupe autorisé (refus normal). S’il devait avoir accès : l’ajouter au groupe, ou vérifier que ENTRA_ALLOWED_GROUP_ID est bien l’ID d’objet de ce groupe.'],
+            [] === array_intersect(array_filter($this->groups), $claims->groups) => ['info', 'Compte membre d’aucun groupe PriceList (refus normal). S’il devait avoir accès : l’ajouter à un groupe, ou vérifier que les variables ENTRA_GROUP_* contiennent bien les ID d’objet des groupes.'],
             default => ['warning', 'Jeton incomplet ou expiré : redemander la connexion.'],
         };
         $this->logger->log($level, 'Accès refusé à la connexion Microsoft : {reason}', ['reason' => $reason, 'groups_received' => \is_array($claims->groups ?? null) ? \count($claims->groups) : null]);

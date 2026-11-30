@@ -2,7 +2,7 @@
 
 namespace App\Tests\Support;
 
-use App\Security\EntraUser;
+use App\Security\{EntraUser, Rights};
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 
 /**
@@ -15,7 +15,7 @@ trait AuthenticatedBrowser
     {
         $browser = static::createClient();
         $browser->disableReboot();
-        $browser->loginUser(new EntraUser('test-tenant:test-user', time() + 3600));
+        $browser->loginUser(new EntraUser('test-tenant:test-user', time() + 3600, array_keys(Rights::GROUPS)));
 
         return $browser;
     }

@@ -10,7 +10,7 @@ use Doctrine\ORM\EntityManagerInterface;
  * Copie d’un produit (revue du sprint 3) : même produit sous une nouvelle référence, par exemple une couleur de capuchon
  * (P-2232 → P-2232-B). La copie reste chez le même client et reprend :
  * - toutes les informations du produit ;
- * - toutes ses configurations (type d’OF, pallier) ;
+ * - toutes ses configurations (type d’OF, palier) ;
  * - pour chacune, le tarif en vigueur et les tarifs à venir avec leurs dates, pas l’historique (le produit n’existait pas) ;
  * - ses amalgames, et un amalgame avec le produit d’origine (c’est le même produit).
  */
@@ -45,7 +45,7 @@ class ProductCopier
         $this->em->wrapInTransaction(function () use ($source, $copy): void {
             $this->em->persist($copy);
             foreach ($this->configurationsOf($source) as $configuration) {
-                $new = (new ConfigurationProduction())->setProduit($copy)->setTypeOf($configuration->getTypeOf())->setPallierProduction($configuration->getPallierProduction());
+                $new = (new ConfigurationProduction())->setProduit($copy)->setTypeOf($configuration->getTypeOf())->setPalierProduction($configuration->getPalierProduction());
                 $this->em->persist($new);
                 foreach ($this->versionsToCopy($configuration) as $version) {
                     foreach ($version['prices'] as $price) {

@@ -26,7 +26,7 @@
 <section class="card">
 <h2>{{ kind == 'clients' ? 'Informations du client' : 'Informations' }}</h2>
 <dl class="details">
-{% if kind == 'configurations' %}{% set columns = {'produit':'Produit','typeOf':'Type d’OF','pallierProduction':'Pallier de production','pallierProduction.siteProduction':'Site de production','pallierProduction.quantiteConditionnee':'Quantité conditionnée','pallierProduction.uniteConditionnement':'Unité de conditionnement','pallierProduction.volumeFabrique':'Volume fabriqué','pallierProduction.uniteFabrication':'Unité de fabrication','pallierProduction.pourcentageDePertes':'Pourcentage de pertes (%)'} %}{% endif %}
+{% if kind == 'configurations' %}{% set columns = {'produit':'Produit','typeOf':'Type d’OF','palierProduction':'Palier de production','palierProduction.siteProduction':'Site de production','palierProduction.quantiteConditionnee':'Quantité conditionnée','palierProduction.uniteConditionnement':'Unité de conditionnement','palierProduction.volumeFabrique':'Volume fabriqué','palierProduction.uniteFabrication':'Unité de fabrication','palierProduction.pourcentageDePertes':'Pourcentage de pertes (%)'} %}{% endif %}
 {% for field, label in columns %}
 <div>
 <dt>{{ label }}</dt>
@@ -64,7 +64,9 @@
 <th>Désignation</th>
 <th>Type produit</th>
 <th>Type business</th>
-<th>Actions</th>
+{# « Voir » ouvre la fiche produit : seulement avec le droit Produits. #}
+{% set product_access = is_granted('ROLE_PRODUITS') %}
+{% if product_access %}<th>Actions</th>{% endif %}
 </tr>
 </thead>
 <tbody>
@@ -74,13 +76,13 @@
 <td>{{ product.designation }}</td>
 <td>{{ product.typeProduit }}</td>
 <td>{{ product.typeBusiness }}</td>
-<td>
+{% if product_access %}<td>
 <a class="button small secondary" href="{{ path('products_show',{id:product.id}) }}">{{ ui.icon('eye') }}Voir</a>
-</td>
+</td>{% endif %}
 </tr>
 {% else %}
 <tr>
-<td colspan="5" class="empty">Aucun produit associé.</td>
+<td colspan="{{ product_access ? 5 : 4 }}" class="empty">Aucun produit associé.</td>
 </tr>
 {% endfor %}
 </tbody>

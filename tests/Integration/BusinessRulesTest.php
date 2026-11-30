@@ -106,21 +106,21 @@ class BusinessRulesTest extends KernelTestCase
         self::assertNotContains($foreign, $candidates);
     }
 
-    public function testPallierStoresSiteUnitsAndLossPercentage(): void
+    public function testPalierStoresSiteUnitsAndLossPercentage(): void
     {
         $this->em->clear();
-        $pallier = $this->em->find(\App\Entity\PallierProduction::class, $this->data['pallier']->getId());
-        self::assertSame('Site démo', $pallier->getSiteProduction()->getLibelle());
-        self::assertSame('UC', $pallier->getUniteConditionnement());
-        self::assertSame('L', $pallier->getUniteFabrication());
-        self::assertSame('3.0000', $pallier->getPourcentageDePertes());
-        self::assertSame('250.0000', $pallier->getVolumeFabrique());
+        $palier = $this->em->find(\App\Entity\PalierProduction::class, $this->data['palier']->getId());
+        self::assertSame('Site démo', $palier->getSiteProduction()->getLibelle());
+        self::assertSame('UC', $palier->getUniteConditionnement());
+        self::assertSame('L', $palier->getUniteFabrication());
+        self::assertSame('3.0000', $palier->getPourcentageDePertes());
+        self::assertSame('250.0000', $palier->getVolumeFabrique());
     }
 
     public function testDatabaseRejectsNegativeLossPercentage(): void
     {
         try {
-            $this->em->getConnection()->executeStatement('UPDATE pallier_production SET pourcentage_de_pertes = -1 WHERE id_pallier = ?', [$this->data['pallier']->getId()]);
+            $this->em->getConnection()->executeStatement('UPDATE palier_production SET pourcentage_de_pertes = -1 WHERE id_palier = ?', [$this->data['palier']->getId()]);
             self::fail('La base doit refuser un pourcentage de pertes négatif.');
         } catch (DriverException $e) {
             self::assertSame('23514', $e->getSQLState());
@@ -128,22 +128,22 @@ class BusinessRulesTest extends KernelTestCase
         }
     }
 
-    /** Un produit peut avoir plusieurs configurations, mais pas deux fois le même type d’OF avec le même pallier. */
-    public function testDuplicateConfigurationIsRejectedButOtherPallierIsAllowed(): void
+    /** Un produit peut avoir plusieurs configurations, mais pas deux fois le même type d’OF avec le même palier. */
+    public function testDuplicateConfigurationIsRejectedButOtherPalierIsAllowed(): void
     {
         $validator = self::getContainer()->get('validator');
-        $copy = (new \App\Entity\ConfigurationProduction())->setProduit($this->data['a'])->setTypeOf($this->data['of'])->setPallierProduction($this->data['pallier']);
+        $copy = (new \App\Entity\ConfigurationProduction())->setProduit($this->data['a'])->setTypeOf($this->data['of'])->setPalierProduction($this->data['palier']);
         $violations = $validator->validate($copy);
         self::assertCount(1, $violations);
-        self::assertSame('pallierProduction', $violations[0]->getPropertyPath());
+        self::assertSame('palierProduction', $violations[0]->getPropertyPath());
         self::assertStringContainsString('Cette configuration existe déjà', $violations[0]->getMessage());
         self::assertCount(0, $validator->validate($this->data['configuration']), 'La configuration existante reste modifiable.');
-        // Même produit, autre pallier : une deuxième configuration est permise.
-        $bigger = (new \App\Entity\PallierProduction())->setSiteProduction($this->data['site'])->setQuantiteConditionnee(5000)->setUniteConditionnement('UC')->setVolumeFabrique('1250')->setUniteFabrication('L')->setPourcentageDePertes('2');
+        // Même produit, autre palier : une deuxième configuration est permise.
+        $bigger = (new \App\Entity\PalierProduction())->setSiteProduction($this->data['site'])->setQuantiteConditionnee(5000)->setUniteConditionnement('UC')->setVolumeFabrique('1250')->setUniteFabrication('L')->setPourcentageDePertes('2');
         $this->em->persist($bigger); $this->em->flush();
-        self::assertCount(0, $validator->validate($copy->setPallierProduction($bigger)));
+        self::assertCount(0, $validator->validate($copy->setPalierProduction($bigger)));
         // La base refuse aussi le doublon si la validation est contournée.
-        $this->em->persist((new \App\Entity\ConfigurationProduction())->setProduit($this->data['a'])->setTypeOf($this->data['of'])->setPallierProduction($this->data['pallier']));
+        $this->em->persist((new \App\Entity\ConfigurationProduction())->setProduit($this->data['a'])->setTypeOf($this->data['of'])->setPalierProduction($this->data['palier']));
         try {
             $this->em->flush();
             self::fail('La base doit refuser une configuration en double.');
@@ -153,21 +153,21 @@ class BusinessRulesTest extends KernelTestCase
     }
 
     /** Même site, mêmes quantité, volume et unités : refusé, même avec d’autres pertes. */
-    public function testIdenticalPallierIsRejectedButItselfCanBeSaved(): void
+    public function testIdenticalPalierIsRejectedButItselfCanBeSaved(): void
     {
         $validator = self::getContainer()->get('validator');
-        $copy = (new \App\Entity\PallierProduction())->setSiteProduction($this->data['site'])->setQuantiteConditionnee(1000)->setUniteConditionnement('UC')->setVolumeFabrique('250')->setUniteFabrication('L')->setPourcentageDePertes('3.0');
+        $copy = (new \App\Entity\PalierProduction())->setSiteProduction($this->data['site'])->setQuantiteConditionnee(1000)->setUniteConditionnement('UC')->setVolumeFabrique('250')->setUniteFabrication('L')->setPourcentageDePertes('3.0');
         $violations = $validator->validate($copy);
         self::assertCount(1, $violations);
-        self::assertStringContainsString('Un pallier identique existe déjà', $violations[0]->getMessage());
-        // Un autre % de pertes, une autre unité ou un autre volume suffit à distinguer le pallier ; le pallier existant reste modifiable.
+        self::assertStringContainsString('Un palier identique existe déjà', $violations[0]->getMessage());
+        // Un autre % de pertes, une autre unité ou un autre volume suffit à distinguer le palier ; le palier existant reste modifiable.
         self::assertCount(0, $validator->validate((clone $copy)->setPourcentageDePertes('2')));
         self::assertCount(0, $validator->validate((clone $copy)->setUniteFabrication('KG')));
         self::assertCount(0, $validator->validate($copy->setVolumeFabrique('300')));
         self::assertSame('Site démo · 1 000 UC · 300 L · 3 % pertes', (string) $copy);
-        self::assertCount(0, $validator->validate($this->data['pallier']->setPourcentageDePertes('4')));
+        self::assertCount(0, $validator->validate($this->data['palier']->setPourcentageDePertes('4')));
         // Les unités doivent venir des listes de l’application.
-        self::assertGreaterThan(0, count($validator->validate((new \App\Entity\PallierProduction())->setSiteProduction($this->data['site'])->setQuantiteConditionnee(1)->setUniteConditionnement('litre')->setVolumeFabrique('1')->setUniteFabrication('litre')->setPourcentageDePertes('0'))));
+        self::assertGreaterThan(0, count($validator->validate((new \App\Entity\PalierProduction())->setSiteProduction($this->data['site'])->setQuantiteConditionnee(1)->setUniteConditionnement('litre')->setVolumeFabrique('1')->setUniteFabrication('litre')->setPourcentageDePertes('0'))));
     }
 
     /** Un site ne s’écrit qu’une fois : même libellé à la casse, aux accents ou aux espaces près refusé. */
@@ -184,7 +184,7 @@ class BusinessRulesTest extends KernelTestCase
         self::assertCount(0, $validator->validate($this->data['site']->setDescription('Modifié')));
     }
 
-    /** Un site utilisé par un pallier ne peut pas être supprimé ; un site libre, si. */
+    /** Un site utilisé par un palier ne peut pas être supprimé ; un site libre, si. */
     public function testUsedSiteCannotBeDeleted(): void
     {
         $manager = self::getContainer()->get(ReferenceManager::class);
@@ -220,7 +220,7 @@ class BusinessRulesTest extends KernelTestCase
         $configurations = $this->em->getRepository(\App\Entity\ConfigurationProduction::class)->findBy(['produit' => $copy]);
         self::assertCount(1, $configurations);
         self::assertSame($this->data['configuration']->getTypeOf()->getId(), $configurations[0]->getTypeOf()->getId());
-        self::assertSame($this->data['configuration']->getPallierProduction()->getId(), $configurations[0]->getPallierProduction()->getId());
+        self::assertSame($this->data['configuration']->getPalierProduction()->getId(), $configurations[0]->getPalierProduction()->getId());
         // Tarif en vigueur et tarif à venir, avec leurs dates ; pas l’historique de 2025.
         $prices = $this->em->getRepository(PriceList::class)->findBy(['configurationProduction' => $configurations[0]], ['dateDebutValidite' => 'ASC']);
         self::assertSame(['2026-09-01' => '1.000000', '2099-01-01' => '1.100000'], array_combine(array_map(fn (PriceList $p) => $p->getDateDebutValidite()->format('Y-m-d'), $prices), array_map(fn (PriceList $p) => $p->getTarifUnitaire(), $prices)));

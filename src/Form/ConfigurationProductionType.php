@@ -11,8 +11,8 @@ use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Doctrine\ORM\EntityRepository;
 
 /**
- * Saisie d’une configuration liée à un produit, un type d’OF et un pallier.
- * Le site, les unités et les pertes se lisent sur le pallier choisi.
+ * Saisie d’une configuration liée à un produit, un type d’OF et un palier.
+ * Le site, les unités et les pertes se lisent sur le palier choisi.
  */
 class ConfigurationProductionType extends AbstractType
 {
@@ -26,8 +26,8 @@ class ConfigurationProductionType extends AbstractType
         $builder->add('typeOf', EntityType::class, ['label' => 'Type d’OF', 'required' => true, 'class' => \App\Entity\TypeOf::class, 'placeholder' => 'Choisir…',
             'query_builder' => fn (EntityRepository $r) => $r->createQueryBuilder('t')->orderBy('t.libelle', \SortDirection::Ascending),
             'choice_attr' => fn (\App\Entity\TypeOf $t) => ['data-description' => (string) $t->getDescription(), 'title' => (string) $t->getDescription()]]);
-        // Palliers dans l’ordre de leur libellé « Site A · 10 000 UC · 5 000 L · 2 % pertes » (valeurs numériques).
-        $builder->add('pallierProduction', EntityType::class, ['label' => 'Pallier de production', 'required' => true, 'class' => \App\Entity\PallierProduction::class, 'placeholder' => 'Choisir…',
+        // Paliers dans l’ordre de leur libellé « Site A · 10 000 UC · 5 000 L · 2 % pertes » (valeurs numériques).
+        $builder->add('palierProduction', EntityType::class, ['label' => 'Palier de production', 'required' => true, 'class' => \App\Entity\PalierProduction::class, 'placeholder' => 'Choisir…',
             'query_builder' => fn (EntityRepository $r) => $r->createQueryBuilder('p')->join('p.siteProduction', 's')->addSelect('s')
                 ->orderBy('s.libelle', \SortDirection::Ascending)->addOrderBy('p.quantiteConditionnee', \SortDirection::Ascending)->addOrderBy('p.uniteConditionnement', \SortDirection::Ascending)
                 ->addOrderBy('p.volumeFabrique', \SortDirection::Ascending)->addOrderBy('p.uniteFabrication', \SortDirection::Ascending)->addOrderBy('p.pourcentageDePertes', \SortDirection::Ascending)]);

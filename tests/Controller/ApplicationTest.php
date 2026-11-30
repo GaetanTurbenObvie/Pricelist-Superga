@@ -22,14 +22,14 @@ class ApplicationTest extends WebTestCase
         $browser = $this->createAuthenticatedBrowser(); $browser->catchExceptions(false); $this->prepareData();
         $price = $this->price('2026-09-01', '0.35'); $this->price('2026-11-01', '0.38');
         $browser->request('GET', '/'); self::assertResponseRedirects('/products');
-        foreach (['/products', '/clients', '/configurations', '/prices', '/references', '/references/sites', '/references/palliers', '/references/type-vente', '/references/types-produit', '/references/types-business', '/products/new', '/configurations/new', '/prices/new', '/clients/'.$this->data['client']->getId(), '/configurations/'.$this->data['configuration']->getId(), '/prices/configuration/'.$this->data['configuration']->getId(), '/prices/new?configuration='.$this->data['configuration']->getId()] as $url) {
+        foreach (['/products', '/clients', '/configurations', '/prices', '/references', '/references/sites', '/references/paliers', '/references/type-vente', '/references/types-produit', '/references/types-business', '/products/new', '/configurations/new', '/prices/new', '/clients/'.$this->data['client']->getId(), '/configurations/'.$this->data['configuration']->getId(), '/prices/configuration/'.$this->data['configuration']->getId(), '/prices/new?configuration='.$this->data['configuration']->getId()] as $url) {
             $browser->request('GET', $url); self::assertResponseIsSuccessful();
         }
         // Les référentiels supprimés n’existent plus.
         $browser->catchExceptions(true);
         foreach (['/references/type-cout', '/references/type-commande'] as $url) { $browser->request('GET', $url); self::assertResponseStatusCodeSame(404); }
         // Trois référentiels exactement, conformément au MCD validé.
-        self::assertSame(['type-of', 'sites', 'palliers', 'type-vente', 'types-produit', 'types-business'], array_keys(\App\Service\Catalog::REFERENCES));
+        self::assertSame(['type-of', 'sites', 'paliers', 'type-vente', 'types-produit', 'types-business'], array_keys(\App\Service\Catalog::REFERENCES));
         $browser->catchExceptions(false);
         $browser->request('GET', '/configurations'); self::assertSelectorTextContains('table', 'Site démo');
 
@@ -95,7 +95,7 @@ class ApplicationTest extends WebTestCase
         $product = $this->em->getRepository(Produit::class)->findOneBy(['reference' => 'PARC-'.$suffix]);
 
         $browser->request('GET', '/configurations/new');
-        $browser->submitForm('Enregistrer', ['configuration_production[produit]' => $product->getId(), 'configuration_production[typeOf]' => $this->data['of']->getId(), 'configuration_production[pallierProduction]' => $this->data['pallier']->getId()]);
+        $browser->submitForm('Enregistrer', ['configuration_production[produit]' => $product->getId(), 'configuration_production[typeOf]' => $this->data['of']->getId(), 'configuration_production[palierProduction]' => $this->data['palier']->getId()]);
         self::assertResponseRedirects();
         $configuration = $this->em->getRepository(\App\Entity\ConfigurationProduction::class)->findOneBy(['produit' => $product]);
         self::assertNotNull($configuration);
@@ -268,7 +268,7 @@ class ApplicationTest extends WebTestCase
         self::assertSelectorTextContains('.price-history', 'Tarif du 01/11/2026Saisie erronée, affichée jusqu’à sa correction le');
     }
 
-    /** Revue du sprint 3 : prix de vente unitaire et prix de vente global ; global jamais divisé, Fabrication au palier hors des deux. */
+    /** Prix de vente unitaire et prix de vente global (Fabrication au palier + frais globaux), jamais divisé. */
     public function testPriceListShowsUnitAndGlobalPricesWithFabricationAtPalier(): void
     {
         $browser = $this->createAuthenticatedBrowser(); $browser->catchExceptions(false); $this->prepareData();
@@ -285,14 +285,14 @@ class ApplicationTest extends WebTestCase
         $values['price_list']['lines'] = [['type' => $fabrication->getId(), 'montant' => '5000'], ['type' => $conditionnement->getId(), 'montant' => '0.48'], ['type' => $this->data['sale']->getId(), 'montant' => '0.12'], ['type' => $reglage->getId(), 'montant' => '100']];
         $browser->request('POST', '/prices/new', $values); self::assertResponseRedirects(); $crawler = $browser->followRedirect();
         $totals = $crawler->filter('tfoot tr')->each(fn ($tr) => implode(' ', $tr->filter('td')->each(fn ($td) => trim($td->text()))));
-        // 0,48 + 0,12 = 0,60 € ; le réglage reste 100 € (pas 100 ÷ 1 000 UC) ; les 5 000 € de Fabrication ne sont dans aucun des deux.
-        self::assertSame(['Prix de vente unitaire 0,60 €', 'Prix de vente global 100,00 €'], $totals);
+        // 0,48 + 0,12 = 0,60 € ; global : 5 000 € de Fabrication + 100 € de réglage (rien n'est divisé par 1 000 UC).
+        self::assertSame(['Prix de vente unitaire 0,60 €', 'Prix de vente global 5 100,00 €'], $totals);
         self::assertSelectorTextContains('tbody', 'Au palier'); self::assertSelectorTextContains('tbody', 'Coût au palier de production');
         $browser->request('GET', '/prices?q='.$this->data['a']->getReference());
-        self::assertSelectorTextContains('thead', 'Prix de vente global'); self::assertSelectorTextContains('tbody', '0,60 €'); self::assertSelectorTextContains('tbody', '100,00 €');
+        self::assertSelectorTextContains('thead', 'Prix de vente global'); self::assertSelectorTextContains('tbody', '0,60 €'); self::assertSelectorTextContains('tbody', '5 100,00 €');
         // Fabrication et Conditionnement figés : pas de « Modifier », et l’adresse de modification renvoie à la liste.
         $browser->request('GET', '/references/type-vente?q=fabrication');
-        self::assertSelectorTextContains('tbody', 'Figé'); self::assertSelectorNotExists('a[href="/references/type-vente/'.$fabrication->getId().'/edit"]');
+        self::assertSelectorTextNotContains('tbody', 'Figé'); self::assertSelectorNotExists('a[href="/references/type-vente/'.$fabrication->getId().'/edit"]');
         $browser->request('GET', '/references/type-vente/'.$fabrication->getId().'/edit'); self::assertResponseRedirects('/references/type-vente');
         // Un frais annexe se crée en unitaire ou global, jamais au palier.
         $browser->request('GET', '/references/type-vente/new');
@@ -326,8 +326,8 @@ class ApplicationTest extends WebTestCase
         $browser->request('GET', '/products/'.$this->data['a']->getId().'/edit');
         self::assertSelectorExists('#produit_amalgamable.segmented input[type=radio]');
         self::assertInputValueSame('produit[tolerancePlusMoins]', '0.5');
-        // Pallier : nom explicite calculé, pertes à 0,1 près et volume sans zéros inutiles.
-        $browser->request('GET', '/references/palliers');
+        // Palier : nom explicite calculé, pertes à 0,1 près et volume sans zéros inutiles.
+        $browser->request('GET', '/references/paliers');
         self::assertSelectorTextContains('table', 'Site démo · 1 000 UC · 250 L · 3 % pertes');
         self::assertSelectorTextContains('table', '3,0 %');
         self::assertSelectorTextNotContains('table', '250.0000');
@@ -374,35 +374,83 @@ class ApplicationTest extends WebTestCase
         $count = function (array $query) use ($browser, $client): int {
             $browser->request('GET', '/prices/export', $query + ['client' => $client]);
             self::assertResponseIsSuccessful();
-            return intdiv($browser->getCrawler()->filter('.table-wrap tbody td.amount')->count(), 2);
+            return $browser->getCrawler()->filter('.table-wrap tbody td[data-col="reference"]')->count();
         };
         // Par défaut : le tarif en vigueur aujourd'hui.
         self::assertSame(1, $count([]));
         self::assertSelectorTextContains('tbody', 'En vigueur');
         self::assertSelectorTextContains('tbody', '1,00 €');
-        // En vigueur à une date passée, en vigueur + à venir, toute une période (historique compris).
-        self::assertSame(1, $count(['date' => '2025-06-01'])); self::assertSelectorTextContains('tbody', '0,90 €');
-        self::assertSame(2, $count(['mode' => 'avenir']));
-        self::assertSame(3, $count(['mode' => 'periode', 'date' => '2025-06-01']));
-        self::assertSame(2, $count(['mode' => 'periode', 'date' => '2026-10-01']));
+        self::assertSelectorExists('input[name="statuts[]"][value="vigueur"][checked]');
+        self::assertSame(['En vigueur', 'À venir', 'Terminés'], $browser->getCrawler()->filter('.status-choice:not(.period-choice) label')->each(fn ($l) => $l->text()));
+        // Dates : « Depuis » par défaut, sans date (aucune limite) ; un seul choix.
+        self::assertSame(['Depuis', 'Période'], $browser->getCrawler()->filter('.period-choice label')->each(fn ($l) => $l->text()));
+        self::assertSelectorExists('input[name=periode][value=depuis][checked]');
+        self::assertSelectorExists('input[name=du]'); self::assertSelectorNotExists('input[name=au]');
+        // Statuts cochés (un tarif de chaque : terminé en 2025, en vigueur, à venir) ; aucun statut valable : en vigueur.
+        foreach ([[['futur'], 1], [['vigueur', 'futur'], 2], [['termine'], 1], [['vigueur', 'futur', 'termine'], 3], [['inconnu'], 1]] as [$statuses, $expected]) {
+            self::assertSame($expected, $count(['statuts' => $statuses]), implode(',', $statuses));
+        }
+        $count(['statuts' => ['termine']]);
+        self::assertSelectorTextContains('tbody .export-status.past', 'Terminé'); self::assertSelectorTextContains('tbody', '0,90 €');
+        $all = ['vigueur', 'futur', 'termine'];
+        // Depuis le : les tarifs appliqués à partir de cette date (celui en cours à cette date compris).
+        self::assertSame(3, $count(['statuts' => $all, 'periode' => 'depuis', 'du' => '2025-06-01']));
+        self::assertSame(2, $count(['statuts' => $all, 'periode' => 'depuis', 'du' => '2026-10-01']));
+        self::assertSelectorExists('input[name=du]'); self::assertSelectorNotExists('input[name=au]');
+        // Du … au : les tarifs appliqués entre ces dates ; statut et période se combinent.
+        self::assertSame(1, $count(['statuts' => $all, 'periode' => 'entre', 'du' => '2025-06-01', 'au' => '2025-12-31']));
+        self::assertSelectorExists('input[name=au]');
+        self::assertSame(2, $count(['statuts' => $all, 'periode' => 'entre', 'du' => '2025-06-01', 'au' => '2026-12-31']));
+        self::assertSame(1, $count(['statuts' => ['vigueur'], 'periode' => 'entre', 'du' => '2025-06-01', 'au' => '2026-12-31']));
+        // Une fin avant le début est ignorée ; une période sans date ne filtre rien.
+        self::assertSame(3, $count(['statuts' => $all, 'periode' => 'entre', 'du' => '2025-06-01', 'au' => '2025-01-01']));
+        self::assertSame(3, $count(['statuts' => $all, 'periode' => 'depuis']));
         // Filtres combinés : rien ne correspond.
         self::assertSame(0, $count(['type_of' => '999999999']));
         self::assertSelectorTextContains('tbody', 'Aucun tarif');
 
-        $browser->request('GET', '/prices/export/xlsx', ['client' => $client, 'mode' => 'avenir']);
-        self::assertResponseIsSuccessful();
-        self::assertResponseHeaderSame('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        // Panneau « Colonnes de l’export » : colonnes du tableau et éléments du prix non vides cochés par défaut, tout décochable.
+        $browser->request('GET', '/prices/export', ['client' => $client]);
+        $element = 'e'.$this->data['sale']->getId();
+        self::assertSelectorExists('#column-panel input[value="statut"][checked]');
+        self::assertSelectorExists('#column-panel input[value="'.$element.'"][checked]');
+        // Éléments du référentiel sans aucune valeur dans les tarifs filtrés : proposés, non cochés, signalés vides.
+        self::assertSelectorExists('#column-panel .column-choice.empty input:not([checked])');
+        self::assertSelectorTextContains('#column-panel .column-choice.empty', '(0)');
+        self::assertSelectorNotExists('#column-panel .column-choice.empty input[value="'.$element.'"]');
+        self::assertSelectorNotExists('#column-panel input[value="site"]');
+        self::assertSelectorTextContains('#column-toggle', 'Choisir les colonnes de l’export');
+        self::assertSelectorExists('th[data-col="statut"]:not([hidden])');
+        self::assertSelectorExists('th[data-col="'.$element.'"]:not([hidden])');
+        $xlsx = function (array $query) use ($browser, $client): string {
+            $browser->request('GET', '/prices/export/xlsx', $query + ['client' => $client, 'statuts' => ['vigueur', 'futur']]);
+            self::assertResponseIsSuccessful();
+            self::assertResponseHeaderSame('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            $file = tempnam(sys_get_temp_dir(), 'xlsx');
+            file_put_contents($file, $browser->getInternalResponse()->getContent());
+            $zip = new \ZipArchive(); self::assertTrue($zip->open($file));
+            $sheet = $zip->getFromName('xl/worksheets/sheet1.xml'); $zip->close(); unlink($file);
+            return $sheet;
+        };
+        $sheet = $xlsx([]);
         // Nom explicite : période puis filtres choisis.
-        self::assertStringContainsString(rawurlencode('Tarifs en vigueur au '.(new \DateTimeImmutable('today', new \DateTimeZone('Europe/Paris')))->format('d-m-Y').' et à venir - Client démo test.xlsx'), (string) $browser->getResponse()->headers->get('Content-Disposition'));
-        $file = tempnam(sys_get_temp_dir(), 'xlsx');
-        file_put_contents($file, $browser->getInternalResponse()->getContent());
-        $zip = new \ZipArchive(); self::assertTrue($zip->open($file));
-        $sheet = $zip->getFromName('xl/worksheets/sheet1.xml'); $zip->close(); unlink($file);
-        foreach ([$reference, "Produit fini démo
-(unitaire)", "Prix de vente
-unitaire", 'Site démo', 'En vigueur', 'À venir', 'Client démo test'] as $text) {
+        self::assertStringContainsString(rawurlencode('Tarifs en vigueur et à venir au '.(new \DateTimeImmutable('today', new \DateTimeZone('Europe/Paris')))->format('d-m-Y').' - Client démo test.xlsx'), (string) $browser->getResponse()->headers->get('Content-Disposition'));
+        foreach ([$reference, "Prix de vente\nunitaire", 'En vigueur', 'À venir', 'Client démo test', "Produit fini démo\n(unitaire)"] as $text) {
             self::assertStringContainsString(htmlspecialchars($text, ENT_XML1), $sheet);
         }
+        self::assertStringContainsString('<t>Statut</t>', $sheet);
+        // Statut et élément décochés à la main : absents (une clé inconnue est ignorée).
+        $sheet = $xlsx(['off' => ['statut', $element, 'site']]);
+        self::assertStringNotContainsString(htmlspecialchars("Produit fini démo\n(unitaire)", ENT_XML1), $sheet);
+        self::assertStringNotContainsString('<t>Statut</t>', $sheet);
+        self::assertStringContainsString(htmlspecialchars($reference, ENT_XML1), $sheet);
+        // Le choix est gardé en rechargeant la page (changement de filtre).
+        $browser->request('GET', '/prices/export', ['client' => $client, 'off' => ['statut']]);
+        self::assertSelectorExists('th[data-col="statut"][hidden]');
+        self::assertSelectorExists('#column-state input[name="off[]"][value="statut"]');
+        // Toutes les colonnes du tableau décochées : on les remet (jamais de tableau vide).
+        $browser->request('GET', '/prices/export', ['client' => $client, 'off' => array_keys(\App\Service\PriceExport::BASE)]);
+        self::assertSelectorExists('th[data-col="reference"]:not([hidden])');
     }
 
     public function testClientPageListsItsProductsWithCounter(): void

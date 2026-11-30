@@ -12,7 +12,7 @@
 </div>
 <div class="actions">
 <a class="button secondary" href="{{ path('prices') }}">{{ ui.icon('arrow') }}Tarifs</a>
-{% if count %}<a class="button" href="{{ path('prices_export_xlsx', query) }}">{{ ui.icon('download') }}Télécharger Excel</a>{% endif %}
+{% if count %}<a class="button" id="download-link" href="{{ path('prices_export_xlsx', query) }}" data-file-name="{{ file_name }}">{{ ui.icon('download') }}Télécharger Excel</a>{% endif %}
 </div>
 </header>
 <section class="card">
@@ -26,55 +26,185 @@
 {% endfor %}
 </div>
 <div class="filter-fields export-period">
-<label>Tarifs à exporter<select name="mode">
-{% for key, label in modes %}<option value="{{ key }}" {{ mode == key ? 'selected' : '' }}>{{ label }}</option>{% endfor %}
-</select></label>
-<label>Date<input type="date" name="date" value="{{ date|date('Y-m-d', false) }}"></label>
-<a class="button small secondary" href="{{ path('prices_export') }}">Réinitialiser</a>
+{# Statuts par rapport à aujourd'hui : au moins un coché. Dates : « Depuis » une date, ou « Période » du … au ;
+   sans date saisie, aucune limite. #}
+<fieldset class="status-choice"><legend>Tarifs à exporter</legend><div>
+{% for key, status in constant('App\\Service\\PriceExport::STATUSES') %}<label><input type="checkbox" name="statuts[]" value="{{ key }}" {{ key in statuses ? 'checked' : '' }}>{{ status[0] }}</label>{% endfor %}
+</div></fieldset>
+<fieldset class="status-choice period-choice"><legend>Dates</legend><div>
+{% for key, label in constant('App\\Service\\PriceExport::PERIODS') %}<label><input type="radio" name="periode" value="{{ key }}" {{ filters.periode == key ? 'checked' : '' }}>{{ label }}</label>{% endfor %}
+<input type="date" name="du" value="{{ filters.du }}" aria-label="{{ filters.periode == 'entre' ? 'Début de la période' : 'Depuis le' }}">
+{% if filters.periode == 'entre' %}<span>au</span><input type="date" name="au" value="{{ filters.au }}" aria-label="Fin de la période" {{ filters.du ? 'min=' ~ filters.du : '' }}>{% endif %}
+</div></fieldset>
 <noscript><button class="button small secondary" type="submit">Appliquer</button></noscript>
 </div>
+<div class="export-columns"><button type="button" class="button secondary element-toggle" id="column-toggle" aria-controls="column-panel" aria-expanded="false">{{ ui.icon('checklist') }}Choisir les colonnes de l’export</button></div>
+{# Panneau « Colonnes de l’export » (comme le choix des colonnes d'une liste SharePoint) : colonnes du tableau, cochées
+   par défaut et décochables, puis les éléments du prix, qui s'ajoutent à droite. Même choix pour l'aperçu et l'Excel. #}
+<span id="column-state">{% for key in app.request.query.all('off') %}<input type="hidden" name="off[]" value="{{ key }}">{% endfor %}{% for key in app.request.query.all('on') %}<input type="hidden" name="on[]" value="{{ key }}">{% endfor %}</span>
+<aside class="column-panel" id="column-panel" hidden aria-label="Colonnes de l’export">
+<div class="column-panel-head"><h2>Colonnes de l’export</h2><button type="button" class="column-panel-close" aria-label="Fermer">×</button></div>
+<p class="context">Les colonnes cochées s'affichent dans le tableau et dans le fichier Excel. Les éléments du prix s'ajoutent à droite.</p>
+{% for group in ['Colonnes du tableau', 'Éléments du prix'] %}{% set choices = columns|filter(c => c.group == group) %}
+{% if choices %}
+<fieldset class="column-group">
+<legend>{{ group }}<span><button type="button" data-check="1">Tout cocher</button> · <button type="button" data-check="0">Aucune</button></span></legend>
+{% for key, column in choices %}
+<label class="column-choice{{ column.empty ?? false ? ' empty' : '' }}"><input type="checkbox" value="{{ key }}" {{ column.empty ?? false ? 'data-empty' : '' }} {{ key in selected ? 'checked' : '' }}>{{ column.label }}{% if column.count is defined %}<span class="context" title="Tarifs du tableau qui ont une valeur pour cet élément">({{ column.count }})</span>{% endif %}</label>
+{% endfor %}
+</fieldset>
+{% endif %}
+{% endfor %}
+</aside>
 {% include 'shared/filter_toggle.html.twig' %}
 </form>
+{% include 'shared/combo.html.twig' %}
 <script>
+// Listes de filtres : on tape pour réduire la liste (comme sur les autres pages) ; « Tous » en tête pour revenir à tout.
+document.querySelectorAll('#filter-fields select').forEach(function (select) {
+    combo(select, {searchable: true, allowEmpty: true, placeholder: 'Tous', empty: 'Aucun résultat.'});
+});
 // Les listes et la période s’appliquent dès qu’on les change.
-(function (form) { form.querySelectorAll('select, input[type="date"]').forEach(function (field) { field.addEventListener('change', function () { form.submit(); }); }); })(document.getElementById('export-form'));
+(function (form) { form.querySelectorAll('select, input[type="date"], input[name="statuts[]"], input[name="periode"]').forEach(function (field) { field.addEventListener('change', function () { form.submit(); }); }); })(document.getElementById('export-form'));
+// Au moins un statut coché : la dernière case cochée ne se décoche pas.
+document.querySelectorAll('input[name="statuts[]"]').forEach(function (box, _, boxes) {
+    box.addEventListener('click', function (event) {
+        if (!box.checked && !Array.from(boxes).some(function (other) { return other.checked; })) { event.preventDefault(); }
+    });
+});
 </script>
 
-<div class="table-wrap">
-<table class="price-list-table">
+{# Largeurs fixes (data-w) : les colonnes du tableau gardent leur taille, la désignation prend la place restante de l'écran ;
+   les éléments du prix ajoutés débordent à droite et le tableau défile (barre en bas, ou glisser à la main). #}
+{% set widths = {reference: 110, designation: 200, client: 140, type_of: 120, palier: 180, debut: 105, fin: 105, statut: 110, pv_unitaire: 120, pv_global: 130} %}
+<div class="table-wrap export-wrap" id="export-wrap">
+<table class="price-list-table export-table" id="export-table">
 <thead>
 <tr>
-<th>Référence</th>
-<th>Désignation</th>
-<th>Client</th>
-<th>Type d’OF</th>
-<th>Pallier de production</th>
-<th>Début</th>
-<th>Fin</th>
-<th>Statut</th>
-<th class="wrap">Prix de vente <br>unitaire</th>
-<th class="wrap">Prix de vente <br>global</th>
+{% for key, column in columns %}<th data-col="{{ key }}" data-w="{{ widths[key] ?? 150 }}" {{ column.element is defined ? '' : 'data-base' }} {{ key in selected ? '' : 'hidden' }}>{{ column.label }}</th>{% endfor %}
 </tr>
 </thead>
 <tbody>
-{% for row in export.rows|slice(0, 20) %}{% set c = row.configuration %}
+{% for row in export.rows|slice(0, 20) %}{% set c = row.configuration %}{% set extra = cells[loop.index0] %}
 <tr>
-<td class="nowrap"><a class="primary-link" href="{{ path('prices_configuration', {id: c.id}) }}">{{ c.produit.reference }}</a></td>
-<td>{{ c.produit.designation }}</td>
-<td class="client">{{ c.produit.client }}</td>
-<td class="type-of">{{ c.typeOf }}</td>
-<td class="pallier">{{ c.pallierProduction }}</td>
-<td class="nowrap">{{ row.version.date|date('d/m/Y') }}</td>
-<td class="nowrap">{{ row.version.until ? row.version.until|date('d/m/Y') : '—' }}</td>
-<td class="nowrap">{{ row.status }}</td>
-<td class="amount">{{ row.version.total is not null ? row.version.total|price_amount ~ ' €' : '—' }}</td>
-<td class="amount">{{ row.version.totalGlobal is not null ? row.version.totalGlobal|price_amount ~ ' €' : '—' }}</td>
+<td data-col="reference" class="nowrap" {{ 'reference' in selected ? '' : 'hidden' }}>{{ c.produit.reference }}</td>
+<td data-col="designation" {{ 'designation' in selected ? '' : 'hidden' }}>{{ c.produit.designation }}</td>
+<td data-col="client" {{ 'client' in selected ? '' : 'hidden' }}>{{ c.produit.client }}</td>
+<td data-col="type_of" {{ 'type_of' in selected ? '' : 'hidden' }}>{{ c.typeOf }}</td>
+<td data-col="palier" {{ 'palier' in selected ? '' : 'hidden' }}>{{ c.palierProduction }}</td>
+<td data-col="debut" class="nowrap" {{ 'debut' in selected ? '' : 'hidden' }}>{{ row.version.date|date('d/m/Y') }}</td>
+<td data-col="fin" class="nowrap" {{ 'fin' in selected ? '' : 'hidden' }}>{{ row.version.until ? row.version.until|date('d/m/Y') : '—' }}</td>
+<td data-col="statut" class="nowrap" {{ 'statut' in selected ? '' : 'hidden' }}><span class="export-status {{ {'En vigueur': 'current', 'À venir': 'upcoming'}[row.status] ?? 'past' }}">{{ row.status }}</span></td>
+<td data-col="pv_unitaire" class="amount" {{ 'pv_unitaire' in selected ? '' : 'hidden' }}>{{ row.version.total is not null ? row.version.total|price_amount ~ ' €' : '—' }}</td>
+<td data-col="pv_global" class="amount" {{ 'pv_global' in selected ? '' : 'hidden' }}>{{ row.version.totalGlobal is not null ? row.version.totalGlobal|price_amount ~ ' €' : '—' }}</td>
+{% for key, column in columns|filter(c => c.element is defined) %}<td class="amount" data-col="{{ key }}" {{ key in selected ? '' : 'hidden' }}>{{ extra[key] }}</td>{% endfor %}
 </tr>
 {% else %}
-<tr><td colspan="10" class="empty">Aucun tarif ne correspond à ces filtres.</td></tr>
+<tr><td colspan="{{ columns|length }}" class="empty">Aucun tarif ne correspond à ces filtres.</td></tr>
 {% endfor %}
 </tbody>
 </table>
 </div>
 </section>
+<script>
+// Largeurs : chaque colonne garde sa largeur ; la désignation (à défaut le palier, puis le client) occupe la place laissée
+// par les colonnes du tableau. Les éléments du prix ne la réduisent pas : ils allongent le tableau vers la droite.
+function layoutExport() {
+    const wrap = document.getElementById('export-wrap'), table = document.getElementById('export-table');
+    const ths = Array.from(table.querySelectorAll('thead th')).filter(function (th) { return !th.hidden; });
+    const flexible = ['designation', 'palier', 'client'].map(function (key) { return ths.find(function (th) { return th.dataset.col === key; }); }).find(Boolean);
+    const base = ths.filter(function (th) { return th.hasAttribute('data-base') && th !== flexible; }).reduce(function (sum, th) { return sum + +th.dataset.w; }, 0);
+    let total = 0;
+    ths.forEach(function (th) {
+        const width = th === flexible ? Math.max(+th.dataset.w, wrap.clientWidth - base) : +th.dataset.w;
+        th.style.width = width + 'px';
+        total += width;
+    });
+    table.style.width = total + 'px';
+    // Hauteur : jusqu'en bas de l'écran (le tableau défile verticalement à l'intérieur), barres de défilement toujours visibles.
+    wrap.style.maxHeight = Math.max(260, window.innerHeight - (wrap.getBoundingClientRect().top + window.scrollY) - 48) + 'px';
+    wrap.classList.toggle('scrollable', wrap.scrollWidth > wrap.clientWidth + 1);
+}
+layoutExport();
+window.addEventListener('resize', layoutExport);
+
+// Tableau plus large que l'écran : on le fait glisser à la main de gauche à droite (curseur main), en plus de la barre en bas.
+// De haut en bas : la molette, pour ne pas déplacer le tableau par mégarde.
+(function (wrap) {
+    let start = null;
+    wrap.addEventListener('mousedown', function (event) {
+        if (0 !== event.button || !wrap.classList.contains('scrollable')) { return; }
+        start = {x: event.clientX, left: wrap.scrollLeft};
+        event.preventDefault();
+    });
+    document.addEventListener('mousemove', function (event) {
+        if (!start) { return; }
+        if (Math.abs(event.clientX - start.x) > 4) { wrap.classList.add('dragging'); }
+        wrap.scrollLeft = start.left - (event.clientX - start.x);
+    });
+    document.addEventListener('mouseup', function () { start = null; wrap.classList.remove('dragging'); });
+})(document.getElementById('export-wrap'));
+
+// Panneau « Colonnes de l’export » : ouvrir / fermer ; cocher affiche ou masque la colonne tout de suite, sans recharger,
+// et met à jour le lien de téléchargement et l'adresse (la sélection est gardée en changeant de filtre).
+(function (form, panel, toggle) {
+    const open = function (state) { panel.hidden = !state; toggle.setAttribute('aria-expanded', state ? 'true' : 'false'); };
+    toggle.addEventListener('click', function () { open(panel.hidden); });
+    panel.querySelector('.column-panel-close').addEventListener('click', function () { open(false); });
+    document.addEventListener('keydown', function (event) { if ('Escape' === event.key) { open(false); } });
+    // Un clic n'importe où en dehors du panneau (et de son bouton) le ferme aussi.
+    document.addEventListener('click', function (event) {
+        if (!panel.hidden && !panel.contains(event.target) && !toggle.contains(event.target)) { open(false); }
+    });
+    const boxes = Array.from(panel.querySelectorAll('input[type=checkbox]'));
+    // L'adresse retient seulement les écarts au réglage par défaut : décochés à la main (off), éléments vides cochés (on).
+    const state = document.getElementById('column-state');
+    function refresh() {
+        boxes.forEach(function (box) { document.querySelectorAll('[data-col="' + box.value + '"]').forEach(function (cell) { cell.hidden = !box.checked; }); });
+        state.innerHTML = '';
+        boxes.forEach(function (box) {
+            const name = box.hasAttribute('data-empty') ? (box.checked ? 'on[]' : null) : (box.checked ? null : 'off[]');
+            if (name) { const input = document.createElement('input'); input.type = 'hidden'; input.name = name; input.value = box.value; state.appendChild(input); }
+        });
+        layoutExport();
+        const query = new URLSearchParams(new FormData(form)).toString();
+        const link = document.getElementById('download-link');
+        if (link) { link.href = link.href.split('?')[0] + '?' + query; }
+        history.replaceState(null, '', location.pathname + '?' + query);
+    }
+    boxes.forEach(function (box) { box.addEventListener('change', refresh); });
+    panel.querySelectorAll('[data-check]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            button.closest('fieldset').querySelectorAll('input[type=checkbox]').forEach(function (box) { box.checked = '1' === button.dataset.check; });
+            refresh();
+        });
+    });
+})(document.getElementById('export-form'), document.getElementById('column-panel'), document.getElementById('column-toggle'));
+
+// « Télécharger Excel » : sur Edge et Chrome, la fenêtre « Enregistrer sous » de Windows permet de choisir le dossier
+// et le nom du fichier. Ailleurs (Firefox…), téléchargement habituel dans le dossier Téléchargements.
+(function (link) {
+    if (!link || !window.showSaveFilePicker) { return; }
+    link.addEventListener('click', async function (event) {
+        event.preventDefault();
+        let handle;
+        try {
+            handle = await window.showSaveFilePicker({suggestedName: link.dataset.fileName, types: [{description: 'Classeur Excel', accept: {'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx']}}]});
+        } catch (error) {
+            if ('AbortError' === error.name) { return; } // Annulé : rien à faire.
+            window.location.href = link.href; return;
+        }
+        try {
+            const response = await fetch(link.href, {credentials: 'same-origin'});
+            // Session expirée (page de connexion au lieu du fichier) ou erreur : on n'écrit rien.
+            if (!response.ok || !(response.headers.get('Content-Type') || '').includes('spreadsheetml')) { throw new Error(response.status); }
+            const file = await handle.createWritable();
+            await file.write(await response.blob());
+            await file.close();
+        } catch (error) {
+            alert('Le fichier n’a pas pu être enregistré. Réessayez ou rechargez la page.');
+        }
+    });
+})(document.getElementById('download-link'));
+</script>
 {% endblock %}

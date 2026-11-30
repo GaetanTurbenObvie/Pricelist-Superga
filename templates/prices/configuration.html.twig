@@ -1,6 +1,6 @@
 {# Price list d’une configuration : tarif en vigueur (prix de vente et détail), tarifs à venir, tarifs précédents.
    Un tarif est une version complète datée ; il reste appliqué jusqu’au début du suivant.
-   Prix de vente unitaire et prix de vente global (jamais divisé) ; la Fabrication est au palier (voir version_table). #}
+   Prix de vente unitaire et prix de vente global (Fabrication + frais globaux, jamais divisé) ; voir version_table. #}
 {% extends 'base.html.twig' %}
 {% import 'shared/icons.html.twig' as ui %}
 {% set config = sheet.configuration %}
@@ -10,7 +10,7 @@
 <header class="page-heading">
 <div><h1>{{ config.produit.reference }}</h1><p>{{ config.produit.designation }} — {{ config.produit.client }}</p>
 {# Configuration de la price list, sous le titre (elle était coincée entre l’en-tête et le premier bloc). #}
-<p class="heading-detail">{{ config.typeOf }} · {{ config.pallierProduction }}</p></div>
+<p class="heading-detail">{{ config.typeOf }} · {{ config.palierProduction }}</p></div>
 <div class="actions">
 <a class="button secondary" href="{{ path('prices') }}">{{ ui.icon('arrow') }}Tarifs</a>
 <a class="button" href="{{ path('prices_new', {configuration: config.id}) }}">{{ ui.icon(sheet.latest ? 'plus' : 'edit') }}{{ sheet.latest ? 'Programmer un tarif' : 'Créer la price list' }}</a>

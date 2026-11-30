@@ -9,13 +9,23 @@ use Symfony\Component\Routing\Attribute\Route;
 
 /**
  * Pas de page d’accueil (ni tableau de bord, choix de Valerian) : l’adresse de départ et le logo
- * mènent directement au premier espace du menu.
+ * mènent directement au premier espace du menu autorisé ; à défaut, à l’export s’il est autorisé.
  */
 class HomeController extends AbstractController
 {
     #[Route('/', name: 'home', methods: ['GET'])]
     public function index(): Response
     {
-        return $this->redirectToRoute(array_key_first(Navigation::SPACES));
+        foreach (Navigation::SPACES as $route => [, $role]) {
+            if ($this->isGranted($role)) {
+                return $this->redirectToRoute($route);
+            }
+        }
+        if ($this->isGranted('ROLE_EXPORT')) {
+            return $this->redirectToRoute('prices_export');
+        }
+
+        // Membre d’un groupe sans écran (Augmentations, pas encore développé) : rien à afficher.
+        throw $this->createAccessDeniedException();
     }
 }

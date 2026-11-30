@@ -32,7 +32,7 @@
 {% elseif sheet %}<p class="context field-hint">{% if sheet.current %}Le tarif en vigueur depuis le {{ sheet.current.date|date('d/m/Y') }} reste appliqué jusqu’à cette date, qui doit venir après lui ; elle peut être déjà passée (tarif du 1er février saisi le 5). Pour corriger le tarif en vigueur lui-même, utilisez « Corriger ». {% endif %}Si un tarif est déjà programmé à cette date, il est remplacé.</p>
 {% elseif not form.configuration.vars.choices %}<p class="context field-hint">Toutes les configurations ont déjà une price list : modifiez leur tarif depuis la price list.</p>{% endif %}
 <h2>Éléments du prix</h2>
-<p class="context field-hint">Un élément par type de vente, montants à 3 décimales au plus. Le prix de vente unitaire additionne les éléments unitaires, le prix de vente global les éléments globaux (jamais divisés). La Fabrication est un coût au palier de production : elle n’entre dans aucun des deux. Le tarif enregistré comprend exactement les éléments ci-dessous.</p>
+<p class="context field-hint">Un élément par type de vente, montants à 3 décimales au plus. Le prix de vente unitaire additionne les éléments unitaires, le prix de vente global la Fabrication (coût au palier de production) et les éléments globaux, jamais divisés par la quantité. Le tarif enregistré comprend exactement les éléments ci-dessous.</p>
 {{ form_errors(form.lines) }}
 <div class="table-wrap lines-wrap">
 <table class="price-lines">
@@ -62,11 +62,11 @@
 </section>
 {% include 'shared/combo.html.twig' %}
 <script>
-// Configuration : on tape pour filtrer (référence, désignation, type d’OF, pallier ou client), configurations groupées par client.
+// Configuration : on tape pour filtrer (référence, désignation, type d’OF, palier ou client), configurations groupées par client.
 // Une price list existante garde sa configuration (liste désactivée) : pas de recherche.
 (function (select) {
     if (select && !select.disabled) {
-        combo(select, {searchable: true, placeholder: 'Rechercher une configuration (référence, désignation, client, type d’OF, pallier)…', empty: 'Aucune configuration sans price list trouvée.'});
+        combo(select, {searchable: true, placeholder: 'Rechercher une configuration (référence, désignation, client, type d’OF, palier)…', empty: 'Aucune configuration sans price list trouvée.'});
     }
 })(document.querySelector('#price-form select[name$="[configuration]"]'));
 (function (form) {
@@ -76,7 +76,7 @@
     let index = body.querySelectorAll('.price-line').length;
     const format = new Intl.NumberFormat('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 3});
     // Totaux recalculés à chaque modification : éléments unitaires d’un côté, éléments globaux de l’autre (sans division).
-    // La Fabrication (mode palier) n’entre dans aucun des deux.
+    // La Fabrication (mode palier) entre dans le prix de vente global.
     // Type de vente : on tape pour filtrer, comme les autres listes (lignes existantes et lignes ajoutées).
     function searchable(row) {
         combo(row.querySelector('select'), {searchable: true, placeholder: 'Rechercher un type de vente…', empty: 'Aucun type de vente trouvé.'});
@@ -91,7 +91,7 @@
             if (!option || !option.dataset.mode || amount.value === '') { return; }
             const value = parseFloat(amount.value.replace(',', '.')) || 0;
             if (option.dataset.mode === 'Unitaire') { sum += value; any = true; }
-            if (option.dataset.mode === 'Global') { sumGlobal += value; anyGlobal = true; }
+            if (option.dataset.mode === 'Global' || option.dataset.mode === 'Palier') { sumGlobal += value; anyGlobal = true; }
         });
         total.textContent = any ? format.format(Math.round(sum * 1e3) / 1e3) + ' €' : '—';
         totalGlobal.textContent = anyGlobal ? format.format(Math.round(sumGlobal * 1e3) / 1e3) + ' €' : '—';

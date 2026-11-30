@@ -20,9 +20,9 @@ class PriceListRepository extends CatalogRepository
     /** Configurations qui n’ont pas encore de price list : seules proposées pour en créer une (une price list par configuration). */
     public function unpricedConfigurations(\Doctrine\ORM\EntityRepository $configurations): \Doctrine\ORM\QueryBuilder
     {
-        // Regroupées par client (ordre alphabétique), puis par référence produit, type d’OF et pallier.
+        // Regroupées par client (ordre alphabétique), puis par référence produit, type d’OF et palier.
         return $configurations->createQueryBuilder('c')->join('c.produit', 'p')->addSelect('p')->join('p.client', 'cl')->addSelect('cl')
-            ->join('c.typeOf', 't')->addSelect('t')->join('c.pallierProduction', 'pp')->addSelect('pp')->join('pp.siteProduction', 's')->addSelect('s')
+            ->join('c.typeOf', 't')->addSelect('t')->join('c.palierProduction', 'pp')->addSelect('pp')->join('pp.siteProduction', 's')->addSelect('s')
             ->where('NOT EXISTS (SELECT v.id FROM App\Entity\PriceList v WHERE v.configurationProduction = c)')
             ->orderBy('cl.nomClient', \SortDirection::Ascending)->addOrderBy('p.reference', \SortDirection::Ascending)->addOrderBy('t.libelle', \SortDirection::Ascending)
             ->addOrderBy('s.libelle', \SortDirection::Ascending)->addOrderBy('pp.quantiteConditionnee', \SortDirection::Ascending)->addOrderBy('c.id', \SortDirection::Ascending);

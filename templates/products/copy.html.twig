@@ -18,7 +18,7 @@
 <p class="context field-hint">Le même produit, chez le même client ({{ source.client }}) : seule la référence change.</p>
 <dl class="details">
 <div><dt>Informations</dt><dd>Désignation, type produit, type business, tolérance, amalgamable</dd></div>
-<div><dt>Configurations ({{ configurations|length }})</dt><dd>{% for configuration in configurations %}{{ configuration.typeOf }} · {{ configuration.pallierProduction }}{{ not loop.last ? ' ; ' : '' }}{% else %}Aucune{% endfor %}</dd></div>
+<div><dt>Configurations ({{ configurations|length }})</dt><dd>{% for configuration in configurations %}{{ configuration.typeOf }} · {{ configuration.palierProduction }}{{ not loop.last ? ' ; ' : '' }}{% else %}Aucune{% endfor %}</dd></div>
 <div><dt>Tarifs ({{ tarifs }})</dt><dd>Le tarif en vigueur et les tarifs à venir de chaque configuration, avec leurs dates ; pas l’historique.</dd></div>
 <div><dt>Amalgames</dt><dd>Amalgamé avec {{ source.reference }}{% for other in amalgames %}, {{ other.reference }}{% endfor %}.</dd></div>
 </dl>

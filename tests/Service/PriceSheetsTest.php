@@ -10,8 +10,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * Price list d’une configuration : un tarif = une version complète datée (tous les éléments du prix à une date).
  * Le tarif en vigueur est la dernière version commencée ; aucune date de fin n’est utilisée.
- * Revue du sprint 3 : prix de vente unitaire = éléments unitaires ; prix de vente global = éléments globaux, jamais divisés ;
- * la Fabrication (au palier) n’entre dans aucun des deux.
+ * Prix de vente unitaire = éléments unitaires ; prix de vente global = Fabrication (au palier) + éléments globaux, jamais divisés.
  */
 class PriceSheetsTest extends TestCase
 {
@@ -55,10 +54,10 @@ class PriceSheetsTest extends TestCase
         self::assertSame([], $sheet['previous']);
     }
 
-    /** Un montant global n’est jamais divisé par la quantité du pallier : il forme le prix de vente global, à côté du prix unitaire. */
+    /** Un montant global n’est jamais divisé par la quantité du palier : il forme le prix de vente global, à côté du prix unitaire. */
     public function testGlobalElementsAreNeverDividedAndFormTheGlobalPrice(): void
     {
-        $this->configuration->setPallierProduction((new \App\Entity\PallierProduction())->setQuantiteConditionnee(100000));
+        $this->configuration->setPalierProduction((new \App\Entity\PalierProduction())->setQuantiteConditionnee(100000));
         $sheet = PriceSheets::compose($this->configuration, [
             $this->price($this->reglage, '100', '2026-03-01'),
             $this->price($this->transport, '1.20', '2026-03-01'),
@@ -71,8 +70,8 @@ class PriceSheetsTest extends TestCase
         self::assertSame([ModeTypeVente::Unitaire, ModeTypeVente::Global, ModeTypeVente::Global], array_column($sheet['current']['lines'], 'mode'));
     }
 
-    /** Fabrication au palier : coût pour tout le pallier, affiché en premier, compté ni dans le prix unitaire ni dans le prix global. */
-    public function testFabricationAtPalierIsListedButInNeitherPrice(): void
+    /** Fabrication au palier : coût pour tout le palier, affiché en premier, compté dans le prix de vente global (pas dans l’unitaire). */
+    public function testFabricationAtPalierCountsInGlobalPrice(): void
     {
         $sheet = PriceSheets::compose($this->configuration, [
             $this->price($this->conditionnement, '0.48', '2026-03-01'),
@@ -82,7 +81,7 @@ class PriceSheetsTest extends TestCase
         self::assertSame('Fabrication', $sheet['current']['prices'][0]->getTypeVenteProduit()->getLibelle());
         self::assertSame(ModeTypeVente::Palier, $sheet['current']['lines'][0]['mode']);
         self::assertSame('0.480000', $sheet['current']['total']);
-        self::assertSame('100.000000', $sheet['current']['totalGlobal']);
+        self::assertSame('5100.000000', $sheet['current']['totalGlobal']);
     }
 
     /** Un tarif sans élément unitaire n’a pas de prix de vente unitaire (et inversement pour le prix global). */
@@ -90,7 +89,7 @@ class PriceSheetsTest extends TestCase
     {
         $sheet = PriceSheets::compose($this->configuration, [$this->price($this->fabrication, '5000', '2026-03-01'), $this->price($this->reglage, '100', '2026-03-01')], new \DateTimeImmutable('2026-11-17'));
         self::assertNull($sheet['current']['total']);
-        self::assertSame('100.000000', $sheet['current']['totalGlobal']);
+        self::assertSame('5100.000000', $sheet['current']['totalGlobal']);
     }
 
     /** Un tarif à venir ne remplace pas le tarif en vigueur avant sa date ; l’écart est calculé sur le prix de vente unitaire. */

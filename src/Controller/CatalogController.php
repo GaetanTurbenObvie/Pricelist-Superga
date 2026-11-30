@@ -110,12 +110,12 @@ class CatalogController extends AbstractController
         };
         // Maquette 10 : la fiche client affiche ses produits associés à côté du formulaire.
         $products = $entity instanceof \App\Entity\Client && null !== $entity->getId() ? $this->catalog->repository('products')->findBy(['client' => $entity], ['reference' => 'ASC']) : [];
-        // Maquette 07 : caractéristiques de chaque pallier, affichées en lecture une fois le pallier choisi.
-        $palliers = [];
+        // Maquette 07 : caractéristiques de chaque palier, affichées en lecture une fois le palier choisi.
+        $paliers = [];
         if ($entity instanceof \App\Entity\ConfigurationProduction) {
             $number = fn ($v) => rtrim(rtrim(number_format((float) $v, 4, ',', ' '), '0'), ',');
-            foreach ($this->em->getRepository(\App\Entity\PallierProduction::class)->findAll() as $p) {
-                $palliers[$p->getId()] = ['site' => (string) $p->getSiteProduction(),'quantite' => $number($p->getQuantiteConditionnee()).' '.$p->getUniteConditionnement(),
+            foreach ($this->em->getRepository(\App\Entity\PalierProduction::class)->findAll() as $p) {
+                $paliers[$p->getId()] = ['site' => (string) $p->getSiteProduction(),'quantite' => $number($p->getQuantiteConditionnee()).' '.$p->getUniteConditionnement(),
                     'volume' => $number($p->getVolumeFabrique()).' '.$p->getUniteFabrication(), 'pertes' => number_format((float) $p->getPourcentageDePertes(), 1, ',', ' ').' %'];
             }
         }
@@ -126,7 +126,7 @@ class CatalogController extends AbstractController
                 $copySources[(string) $source->getClient()][] = $source;
             }
         }
-        return $this->render('catalog/form.html.twig', ['form' => $form, 'heading' => $title, 'copySources' => $copySources, 'item' => $entity, 'products' => $products, 'palliers' => $palliers, 'productTypes' => $this->em->getRepository(\App\Entity\TypeProduit::class)->findBy([], ['libelle' => 'ASC']), 'businessTypes' => $this->em->getRepository(\App\Entity\TypeBusiness::class)->findBy([], ['libelle' => 'ASC'])] + $definition, new Response(status: $form->isSubmitted() ? 422 : 200));
+        return $this->render('catalog/form.html.twig', ['form' => $form, 'heading' => $title, 'copySources' => $copySources, 'item' => $entity, 'products' => $products, 'paliers' => $paliers, 'productTypes' => $this->em->getRepository(\App\Entity\TypeProduit::class)->findBy([], ['libelle' => 'ASC']), 'businessTypes' => $this->em->getRepository(\App\Entity\TypeBusiness::class)->findBy([], ['libelle' => 'ASC'])] + $definition, new Response(status: $form->isSubmitted() ? 422 : 200));
     }
 
     #[Route('/products/{id}', name: 'products_show', defaults: ['kind' => 'products'], requirements: ['id' => '\d+'], methods: ['GET'])]

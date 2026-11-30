@@ -12,8 +12,8 @@ use Doctrine\ORM\EntityManagerInterface;
  */
 class Catalog
 {
-    // Ordre des onglets : les sites avant les palliers qui les utilisent ; types de produit et de business ajoutés à la revue du sprint 3.
-    public const REFERENCES = ['type-of' => 'Type d’OF', 'sites' => 'Sites', 'palliers' => 'Palliers de production', 'type-vente' => 'Types de vente (constitution du prix de vente)', 'types-produit' => 'Types de produit', 'types-business' => 'Types de business'];
+    // Ordre des onglets : les sites avant les paliers qui les utilisent ; types de produit et de business ajoutés à la revue du sprint 3.
+    public const REFERENCES = ['type-of' => 'Type d’OF', 'sites' => 'Sites', 'paliers' => 'Paliers de production', 'type-vente' => 'Types de vente (constitution du prix de vente)', 'types-produit' => 'Types de produit', 'types-business' => 'Types de business'];
 
     public function __construct(private EntityManagerInterface $em) {}
 
@@ -28,17 +28,17 @@ class Catalog
         $definitions = [
             'products' => [Entity\Produit::class, Form\ProduitType::class, 'Produits', 'Liste des produits', ['reference' => 'Référence', 'designation' => 'Désignation', 'typeProduit' => 'Type produit', 'typeBusiness' => 'Type business', 'client' => 'Client', 'amalgamable' => 'Amalgamable'], ['reference', 'designation', 'client.nomClient'], 'Nouveau produit'],
             'clients' => [Entity\Client::class, Form\ClientType::class, 'Clients', 'Liste des clients', ['nomClient' => 'Nom', 'adresseSiegeClient' => 'Adresse siège'], ['nomClient', 'adresseSiegeClient'], 'Nouveau client'],
-            // Maquette 06 : le pallier porte site, quantités, unités et % de pertes, tous lisibles dans son nom.
-            'configurations' => [Entity\ConfigurationProduction::class, Form\ConfigurationProductionType::class, 'Configurations', 'Liste des configurations de production', ['produit.reference' => 'Référence', 'produit.designation' => 'Désignation', 'produit.client' => 'Client', 'typeOf' => 'Type d’OF', 'pallierProduction' => 'Pallier de production'], ['produit.reference', 'produit.designation', 'produit.client.nomClient'], 'Nouvelle configuration'],
+            // Maquette 06 : le palier porte site, quantités, unités et % de pertes, tous lisibles dans son nom.
+            'configurations' => [Entity\ConfigurationProduction::class, Form\ConfigurationProductionType::class, 'Configurations', 'Liste des configurations de production', ['produit.reference' => 'Référence', 'produit.designation' => 'Désignation', 'produit.client' => 'Client', 'typeOf' => 'Type d’OF', 'palierProduction' => 'Palier de production'], ['produit.reference', 'produit.designation', 'produit.client.nomClient'], 'Nouvelle configuration'],
         ];
-        // Référentiels : libellé et description, plus les colonnes propres aux palliers et aux types de vente.
+        // Référentiels : libellé et description, plus les colonnes propres aux paliers et aux types de vente.
         $simple = ['libelle' => 'Libellé', 'description' => 'Description'];
         $references = [
             'types-produit' => [Entity\TypeProduit::class, Form\TypeProduitType::class, $simple, ['libelle', 'description'], 'Nouveau type de produit'],
             'types-business' => [Entity\TypeBusiness::class, Form\TypeBusinessType::class, $simple, ['libelle', 'description'], 'Nouveau type de business'],
             'type-of' => [Entity\TypeOf::class, Form\TypeOfType::class, $simple, ['libelle', 'description'], 'Nouveau type d’OF'],
             'sites' => [Entity\Site::class, Form\SiteType::class, $simple, ['libelle', 'description'], 'Nouveau site'],
-            'palliers' => [Entity\PallierProduction::class, Form\PallierProductionType::class, ['label' => 'Pallier', 'siteProduction' => 'Site', 'quantiteConditionnee' => 'Qté conditionnée', 'uniteConditionnement' => 'Unité cond.', 'volumeFabrique' => 'Volume fabriqué', 'uniteFabrication' => 'Unité fab.', 'pourcentageDePertes' => '% pertes'], ['siteProduction.libelle', 'quantiteConditionnee', 'uniteConditionnement', 'volumeFabrique', 'uniteFabrication'], 'Nouveau pallier'],
+            'paliers' => [Entity\PalierProduction::class, Form\PalierProductionType::class, ['label' => 'Palier', 'siteProduction' => 'Site', 'quantiteConditionnee' => 'Qté conditionnée', 'uniteConditionnement' => 'Unité cond.', 'volumeFabrique' => 'Volume fabriqué', 'uniteFabrication' => 'Unité fab.', 'pourcentageDePertes' => '% pertes'], ['siteProduction.libelle', 'quantiteConditionnee', 'uniteConditionnement', 'volumeFabrique', 'uniteFabrication'], 'Nouveau palier'],
             'type-vente' => [Entity\TypeVenteProduit::class, Form\TypeVenteProduitType::class, ['libelle' => 'Libellé', 'mode' => 'Mode', 'description' => 'Description'], ['libelle', 'description'], 'Nouveau type de vente'],
         ];
         foreach ($references as $key => [$class, $formClass, $columns, $search, $label]) {
@@ -49,17 +49,17 @@ class Catalog
         }
         [$entity, $form, $title, $subtitle, $columns, $search, $newLabel] = $definitions[$kind];
         // Toutes les listes sont triées dans l’ordre alphanumérique de leur première colonne.
-        // Palliers : comme leur libellé « Site A · 10 000 UC · 5 000 L · 2 % pertes », site puis quantité, volume et pertes (par valeur).
-        $pallier = ['siteProduction.libelle', 'quantiteConditionnee', 'uniteConditionnement', 'volumeFabrique', 'uniteFabrication', 'pourcentageDePertes'];
+        // Paliers : comme leur libellé « Site A · 10 000 UC · 5 000 L · 2 % pertes », site puis quantité, volume et pertes (par valeur).
+        $palier = ['siteProduction.libelle', 'quantiteConditionnee', 'uniteConditionnement', 'volumeFabrique', 'uniteFabrication', 'pourcentageDePertes'];
         $sort = [
             'products' => ['reference'],
             'clients' => ['nomClient'],
-            'configurations' => ['produit.reference', 'typeOf.libelle', ...array_map(fn (string $f) => 'pallierProduction.'.$f, $pallier)],
+            'configurations' => ['produit.reference', 'typeOf.libelle', ...array_map(fn (string $f) => 'palierProduction.'.$f, $palier)],
             'types-produit' => ['libelle'],
             'types-business' => ['libelle'],
             'type-of' => ['libelle'],
             'sites' => ['libelle'],
-            'palliers' => $pallier,
+            'paliers' => $palier,
             'type-vente' => ['libelle'],
         ][$kind];
         return compact('entity', 'form', 'title', 'subtitle', 'columns', 'search', 'newLabel', 'kind', 'sort') + ['reference' => isset($references[$kind])];

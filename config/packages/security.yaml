@@ -1,4 +1,4 @@
-# Le groupe est contrôlé par EntraAccess avant attribution de ROLE_USER ; aucun compte partagé local.
+# Les groupes Entra sont contrôlés par EntraAccess, qui donne un rôle par groupe (voir App\Security\Rights) ; aucun compte partagé local.
 security:
     providers:
         entra:
@@ -21,4 +21,11 @@ security:
     access_control:
         - { path: ^/login(?:/microsoft(?:/callback)?)?$, roles: PUBLIC_ACCESS }
         - { path: ^/(assets|build)/, roles: PUBLIC_ACCESS }
+        # Un droit par menu ; l'export demande son propre groupe (règle placée avant celle des tarifs).
+        - { path: ^/products, roles: ROLE_PRODUITS }
+        - { path: ^/configurations, roles: ROLE_CONFIGURATIONS }
+        - { path: ^/prices/export, roles: ROLE_EXPORT }
+        - { path: ^/prices, roles: ROLE_TARIFS }
+        - { path: ^/clients, roles: ROLE_CLIENTS }
+        - { path: ^/references, roles: ROLE_REFERENTIELS }
         - { path: ^/, roles: ROLE_USER }

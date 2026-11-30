@@ -2,23 +2,22 @@
 
 namespace App\Entity;
 
-use App\Repository\PallierProductionRepository;
+use App\Repository\PalierProductionRepository;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 
 /**
- * Pallier de production d’un site : quantité conditionnée, volume fabriqué, leurs unités
- * et le pourcentage de pertes, qui diminue généralement quand le pallier augmente.
- * Le nom Pallier est conservé pour correspondre au modèle et au schéma existants.
+ * Palier de production d’un site : quantité conditionnée, volume fabriqué, leurs unités
+ * et le pourcentage de pertes, qui diminue généralement quand le palier augmente.
  * Le site est choisi dans le référentiel des sites (point sprint 2 : éviter un même site écrit de plusieurs façons).
- * Deux palliers ne peuvent pas avoir le même site, les mêmes quantité et volume, les mêmes unités et le même % de pertes :
- * contrôle côté serveur, sans index en base. Un % de pertes différent suffit à faire un autre pallier.
+ * Deux paliers ne peuvent pas avoir le même site, les mêmes quantité et volume, les mêmes unités et le même % de pertes :
+ * contrôle côté serveur, sans index en base. Un % de pertes différent suffit à faire un autre palier.
  */
-#[ORM\Entity(repositoryClass: PallierProductionRepository::class)]
-#[ORM\Table(name: 'pallier_production')]
-#[UniqueEntity(fields: ['siteProduction', 'quantiteConditionnee', 'uniteConditionnement', 'volumeFabrique', 'uniteFabrication', 'pourcentageDePertes'], repositoryMethod: 'findIdentical', errorPath: 'siteProduction', message: 'Un pallier identique existe déjà (même site, quantité, volume, unités et % de pertes). Modifiez le pallier existant.')]
-class PallierProduction
+#[ORM\Entity(repositoryClass: PalierProductionRepository::class)]
+#[ORM\Table(name: 'palier_production')]
+#[UniqueEntity(fields: ['siteProduction', 'quantiteConditionnee', 'uniteConditionnement', 'volumeFabrique', 'uniteFabrication', 'pourcentageDePertes'], repositoryMethod: 'findIdentical', errorPath: 'siteProduction', message: 'Un palier identique existe déjà (même site, quantité, volume, unités et % de pertes). Modifiez le palier existant.')]
+class PalierProduction
 {
     /**
      * Unités validées au point sprint 2 : valeur enregistrée => libellé affiché.
@@ -33,7 +32,7 @@ class PallierProduction
 
     #[ORM\Id]
     #[ORM\GeneratedValue]
-    #[ORM\Column(name: 'id_pallier')]
+    #[ORM\Column(name: 'id_palier')]
     private ?int $id = null;
 
     public function getId(): ?int
@@ -58,7 +57,7 @@ class PallierProduction
 
     #[ORM\Column(name: 'quantite_conditionnee', type: 'integer', nullable: false)]
     #[Assert\NotBlank]
-    // Un pallier de 0 unité n’a pas de sens, et la quantité sert à répartir les éléments globaux du prix.
+    // Un palier de 0 unité n’a pas de sens, et la quantité sert à répartir les éléments globaux du prix.
     #[Assert\Positive(message: 'La quantité conditionnée doit être d’au moins 1.')]
     private ?int $quantiteConditionnee = null;
 
@@ -142,7 +141,7 @@ class PallierProduction
     public function __toString(): string
     {
         // Nom explicite calculé à partir des caractéristiques, par exemple « Site A · 1 000 UC · 500 L · 2 % pertes ».
-        // Les pertes en font partie : deux palliers qui ne diffèrent que par elles se distinguent dans les listes.
+        // Les pertes en font partie : deux paliers qui ne diffèrent que par elles se distinguent dans les listes.
         return ($this->siteProduction?->getLibelle() ?? '').' · '.self::number($this->quantiteConditionnee).' '.$this->uniteConditionnement.' · '.self::number($this->volumeFabrique).' '.$this->uniteFabrication.' · '.self::number($this->pourcentageDePertes).' % pertes';
     }
 

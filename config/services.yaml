@@ -7,6 +7,15 @@
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
+    # ID d'objet des groupes Entra PriceList, un par droit (voir App\Security\Rights).
+    app.entra_groups:
+        ROLE_PRODUITS: '%env(ENTRA_GROUP_PRODUITS)%'
+        ROLE_CONFIGURATIONS: '%env(ENTRA_GROUP_CONFIGURATIONS)%'
+        ROLE_TARIFS: '%env(ENTRA_GROUP_TARIFS)%'
+        ROLE_EXPORT: '%env(ENTRA_GROUP_EXPORT)%'
+        ROLE_AUGMENTATIONS: '%env(ENTRA_GROUP_AUGMENTATIONS)%'
+        ROLE_CLIENTS: '%env(ENTRA_GROUP_CLIENTS)%'
+        ROLE_REFERENTIELS: '%env(ENTRA_GROUP_REFERENTIELS)%'
 
 services:
     # default configuration for services in *this* file

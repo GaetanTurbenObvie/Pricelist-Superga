@@ -18,8 +18,8 @@
             </a>
             <nav aria-label="Navigation principale">
                 {% set route = app.request.attributes.get('_route') %}
-                {% for name, label in constant('App\\Service\\Navigation::SPACES') %}
-                    <a href="{{ path(name) }}" class="{{ route starts with (name == 'reference_list' ? 'reference_' : name) ? 'selected' : '' }}">{{ ui.icon(name) }}<span>{{ label }}</span></a>
+                {% for name, space in constant('App\\Service\\Navigation::SPACES') %}
+                    {% if is_granted(space[1]) %}<a href="{{ path(name) }}" class="{{ route starts with (name == 'reference_list' ? 'reference_' : name) ? 'selected' : '' }}">{{ ui.icon(name) }}<span>{{ space[0] }}</span></a>{% endif %}
                 {% endfor %}
             </nav>
             <div class="sidebar-session">

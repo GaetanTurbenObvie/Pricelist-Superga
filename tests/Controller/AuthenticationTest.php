@@ -14,7 +14,7 @@ class AuthenticationTest extends WebTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        foreach (['ENTRA_TENANT_ID' => 'tenant', 'ENTRA_ALLOWED_GROUP_ID' => 'group'] as $key => $value) {
+        foreach (['ENTRA_TENANT_ID' => 'tenant', 'ENTRA_GROUP_TARIFS' => 'group'] as $key => $value) {
             $_SERVER[$key] = $_ENV[$key] = $value;
             putenv($key.'='.$value);
         }
@@ -73,6 +73,7 @@ class AuthenticationTest extends WebTestCase
         $user = self::getContainer()->get('security.token_storage')->getToken()?->getUser();
         self::assertInstanceOf(EntraUser::class, $user);
         self::assertSame('tenant:member', $user->getUserIdentifier());
+        self::assertSame(['ROLE_USER', 'ROLE_TARIFS'], $user->getRoles());
     }
 
     public function testNonMemberCannotAuthenticateOrOpenBusinessPages(): void
@@ -101,7 +102,7 @@ class AuthenticationTest extends WebTestCase
     public function testLogoutAndExpiredSessionRemoveAccess(): void
     {
         $browser = self::createClient();
-        $browser->loginUser(new EntraUser('tenant:member', time() + 3600));
+        $browser->loginUser(new EntraUser('tenant:member', time() + 3600, ['ROLE_TARIFS']));
         $browser->request('GET', '/login');
         self::assertResponseRedirects('/');
         $token = self::getContainer()->get('security.csrf.token_manager')->getToken('logout')->getValue();
@@ -109,7 +110,7 @@ class AuthenticationTest extends WebTestCase
         self::assertResponseRedirects('/login');
         $browser->request('GET', '/');
         self::assertResponseRedirects('/login');
-        $browser->loginUser(new EntraUser('tenant:member', time() - 1));
+        $browser->loginUser(new EntraUser('tenant:member', time() - 1, ['ROLE_TARIFS']));
         $browser->request('GET', '/');
         self::assertResponseRedirects('/login');
     }

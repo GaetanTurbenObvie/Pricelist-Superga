@@ -22,8 +22,8 @@ class ReferenceManager
             $reference instanceof \App\Entity\TypeProduit => [\App\Entity\Produit::class, 'typeProduit'],
             $reference instanceof \App\Entity\TypeBusiness => [\App\Entity\Produit::class, 'typeBusiness'],
             $reference instanceof \App\Entity\TypeOf => [\App\Entity\ConfigurationProduction::class, 'typeOf'],
-            $reference instanceof \App\Entity\Site => [\App\Entity\PallierProduction::class, 'siteProduction'],
-            $reference instanceof \App\Entity\PallierProduction => [\App\Entity\ConfigurationProduction::class, 'pallierProduction'],
+            $reference instanceof \App\Entity\Site => [\App\Entity\PalierProduction::class, 'siteProduction'],
+            $reference instanceof \App\Entity\PalierProduction => [\App\Entity\ConfigurationProduction::class, 'palierProduction'],
             $reference instanceof \App\Entity\TypeVenteProduit => [\App\Entity\PriceList::class, 'typeVenteProduit'],
             default => throw new \InvalidArgumentException('Référentiel inconnu.'),
         };

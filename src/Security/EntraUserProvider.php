@@ -18,7 +18,8 @@ final class EntraUserProvider implements UserProviderInterface
         if (!$user instanceof EntraUser) {
             throw new UnsupportedUserException();
         }
-        if ($user->expiresAt <= time()) {
+        // Session ouverte avant les droits par groupe (sans rôles) : reconnexion.
+        if ($user->expiresAt <= time() || !isset($user->roles)) {
             throw new UserNotFoundException();
         }
 

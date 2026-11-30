@@ -15,8 +15,9 @@ use App\Repository\PriceListRepository;
  * Revue du sprint 3 : deux prix, chacun additionnant les éléments de son mode.
  * - Prix de vente unitaire : les éléments unitaires (Conditionnement et frais annexes unitaires).
  * - Prix de vente global : les éléments globaux (ex. réglage 100 €), à titre d’information ; un montant global
- *   n’est jamais divisé par la quantité du pallier (100 € à 51 000 UC comme à 100 000 UC).
- * La Fabrication est au palier (coût au palier de production) : elle figure sur sa ligne, dans aucun des deux prix.
+ *   n’est jamais divisé par la quantité du palier (100 € à 51 000 UC comme à 100 000 UC).
+ * La Fabrication est au palier (coût au palier de production) : jamais divisée par la quantité, elle entre dans le
+ * prix de vente global avec les frais globaux (montants que le client ajoute à son prix unitaire).
  */
 class PriceSheets
 {
@@ -124,7 +125,7 @@ class PriceSheets
         foreach ($items as $price) {
             $mode = $price->getTypeVenteProduit()->getMode() ?? ModeTypeVente::Unitaire;
             if (ModeTypeVente::Unitaire === $mode) { $total = bcadd($total ?? '0', (string) $price->getTarifUnitaire(), 6); }
-            if (ModeTypeVente::Global === $mode) { $totalGlobal = bcadd($totalGlobal ?? '0', (string) $price->getTarifUnitaire(), 6); }
+            if (ModeTypeVente::Global === $mode || ModeTypeVente::Palier === $mode) { $totalGlobal = bcadd($totalGlobal ?? '0', (string) $price->getTarifUnitaire(), 6); }
             $lines[] = ['price' => $price, 'mode' => $mode];
         }
         // correction > 0 : saisie de correction du tarif en vigueur.

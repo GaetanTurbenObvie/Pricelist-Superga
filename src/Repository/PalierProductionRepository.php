@@ -2,27 +2,27 @@
 
 namespace App\Repository;
 
-use App\Entity\PallierProduction;
+use App\Entity\PalierProduction;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
- * Rattache l’entité PallierProduction aux opérations Doctrine et à la recherche paginée de CatalogRepository.
+ * Rattache l’entité PalierProduction aux opérations Doctrine et à la recherche paginée de CatalogRepository.
  */
-class PallierProductionRepository extends CatalogRepository
+class PalierProductionRepository extends CatalogRepository
 {
     public function __construct(ManagerRegistry $registry)
     {
-        parent::__construct($registry, PallierProduction::class);
+        parent::__construct($registry, PalierProduction::class);
     }
 
     /**
-     * Palliers identiques pour UniqueEntity : même site du référentiel et mêmes caractéristiques
+     * Paliers identiques pour UniqueEntity : même site du référentiel et mêmes caractéristiques
      * et même % de pertes (volume et pertes comparés numériquement par PostgreSQL).
      *
      * @param array{siteProduction: ?\App\Entity\Site, quantiteConditionnee: ?int, uniteConditionnement: string, volumeFabrique: ?string, uniteFabrication: string, pourcentageDePertes: ?string} $criteria
      *
-     * @return list<PallierProduction>
+     * @return list<PalierProduction>
      */
     public function findIdentical(array $criteria): array
     {

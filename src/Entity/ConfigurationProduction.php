@@ -8,15 +8,15 @@ use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Déclinaison de fabrication d’un produit : type d’OF et pallier.
- * Le site, les unités et le pourcentage de pertes sont portés par le pallier.
- * Un produit peut avoir plusieurs configurations (autre type d’OF, autre pallier), chacune avec sa price list,
- * mais jamais deux configurations identiques : même produit, même type d’OF et même pallier sont refusés.
+ * Déclinaison de fabrication d’un produit : type d’OF et palier.
+ * Le site, les unités et le pourcentage de pertes sont portés par le palier.
+ * Un produit peut avoir plusieurs configurations (autre type d’OF, autre palier), chacune avec sa price list,
+ * mais jamais deux configurations identiques : même produit, même type d’OF et même palier sont refusés.
  */
 #[ORM\Entity(repositoryClass: ConfigurationProductionRepository::class)]
 #[ORM\Table(name: 'configuration_production')]
-#[ORM\UniqueConstraint(name: 'uniq_configuration', columns: ['produit', 'type_of', 'pallier_production'])]
-#[UniqueEntity(fields: ['produit', 'typeOf', 'pallierProduction'], errorPath: 'pallierProduction', message: 'Cette configuration existe déjà pour ce produit (même type d’OF et même pallier). Modifiez la configuration existante.')]
+#[ORM\UniqueConstraint(name: 'uniq_configuration', columns: ['produit', 'type_of', 'palier_production'])]
+#[UniqueEntity(fields: ['produit', 'typeOf', 'palierProduction'], errorPath: 'palierProduction', message: 'Cette configuration existe déjà pour ce produit (même type d’OF et même palier). Modifiez la configuration existante.')]
 class ConfigurationProduction
 {
     #[ORM\Id]
@@ -59,23 +59,23 @@ class ConfigurationProduction
         return $this;
     }
 
-    #[ORM\ManyToOne(targetEntity: PallierProduction::class)]
-    #[ORM\JoinColumn(name: 'pallier_production', referencedColumnName: 'id_pallier', nullable: false, onDelete: 'RESTRICT')]
+    #[ORM\ManyToOne(targetEntity: PalierProduction::class)]
+    #[ORM\JoinColumn(name: 'palier_production', referencedColumnName: 'id_palier', nullable: false, onDelete: 'RESTRICT')]
     #[Assert\NotNull]
-    private ?PallierProduction $pallierProduction = null;
+    private ?PalierProduction $palierProduction = null;
 
-    public function getPallierProduction(): ?PallierProduction
+    public function getPalierProduction(): ?PalierProduction
     {
-        return $this->pallierProduction;
+        return $this->palierProduction;
     }
-    public function setPallierProduction(?PallierProduction $value): self
+    public function setPalierProduction(?PalierProduction $value): self
     {
-        $this->pallierProduction = $value;
+        $this->palierProduction = $value;
         return $this;
     }
 
     public function __toString(): string
     {
-        return (string) $this->produit.' — '.$this->typeOf.' — '.$this->pallierProduction;
+        return (string) $this->produit.' — '.$this->typeOf.' — '.$this->palierProduction;
     }
 }

@@ -1,8 +1,5 @@
 twig:
     file_name_pattern: '*.twig'
-    globals:
-        # Provisoire (présentation) : remplacé plus tard par le groupe Entra « Export ».
-        export_enabled: '%env(bool:APP_EXPORT)%'
 
 when@test:
     twig:

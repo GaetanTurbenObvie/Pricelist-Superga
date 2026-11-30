@@ -4,7 +4,7 @@
 {% block title %}{{ heading }} · Web Price List{% endblock %}
 {% block body %}
 <header class="page-heading">
-    <div><h1>{{ heading }}</h1>{% if kind == 'products' and item.id %}<p>{{ item.designation }}</p>{% elseif kind == 'configurations' and item.id %}<p>{{ item.produit }} — {{ item.typeOf }} — {{ item.pallierProduction }}</p>{% elseif kind == 'clients' and item.id %}<p>{{ item.nomClient }}</p>{% endif %}</div>
+    <div><h1>{{ heading }}</h1>{% if kind == 'products' and item.id %}<p>{{ item.designation }}</p>{% elseif kind == 'configurations' and item.id %}<p>{{ item.produit }} — {{ item.typeOf }} — {{ item.palierProduction }}</p>{% elseif kind == 'clients' and item.id %}<p>{{ item.nomClient }}</p>{% endif %}</div>
     <div class="actions"><a class="button secondary" href="{{ reference ? path('reference_list',{kind:kind}) : (kind == 'products' and item.id ? path('products_show',{id:item.id}) : path(kind)) }}">{{ ui.icon('arrow') }}{{ reference ? 'Référentiels' : (kind == 'products' and item.id ? 'Fiche produit' : title) }}</a><button class="button" type="submit" form="editor-form">{{ ui.icon('save') }}Enregistrer</button></div>
 </header>
 {% if kind == 'products' %}<nav class="tabs"><a class="selected" href="{{ item.id ? path('products_edit',{id:item.id}) : path('products_new') }}">Informations</a>{% if item.id %}<a href="{{ path('products_amalgames',{id:item.id}) }}" data-save-before="amalgames">Amalgames</a>{% else %}{# Nouveau produit : le clic enregistre le produit puis ouvre l’onglet des amalgames. #}<a href="#" data-save-before="amalgames" title="Enregistre le produit puis ouvre ses amalgames">Amalgames</a>{% endif %}</nav>{% endif %}
@@ -23,15 +23,15 @@
 {{ form_start(form, {attr:{id:'editor-form'}}) }}
 {{ form_errors(form) }}
 <div class="form-grid {{ kind == 'clients' ? 'single-column' : '' }}">
-{% set order = kind == 'products' ? ['reference','client','designation','typeProduit','typeBusiness','tolerancePlusMoins','amalgamable'] : (kind == 'configurations' ? ['produit','typeOf','pallierProduction'] : []) %}
+{% set order = kind == 'products' ? ['reference','client','designation','typeProduit','typeBusiness','tolerancePlusMoins','amalgamable'] : (kind == 'configurations' ? ['produit','typeOf','palierProduction'] : []) %}
 {% if order %}{% for field in order %}{{ form_row(attribute(form,field)) }}{% endfor %}{% if kind == 'products' %}<p class="context field-hint">Sur Oui, les produits avec lesquels ce produit peut être amalgamé se cochent dans l’onglet « Amalgames ».</p>{% endif %}{% else %}{% for field in form %}{% if field.vars.name != '_token' %}{{ form_row(field) }}{% endif %}{% endfor %}{% endif %}
 </div>
 {{ form_end(form) }}
-{# Édition seulement : les caractéristiques du pallier s’affichent sur une configuration existante. #}
+{# Édition seulement : les caractéristiques du palier s’affichent sur une configuration existante. #}
 {% if kind == 'configurations' and item.id %}
-<div class="pallier-info" id="pallier-info" data-palliers="{{ palliers|json_encode }}" hidden>
-<p class="pallier-info-title">Caractéristiques du pallier, en lecture</p>
-<dl class="pallier-info-grid">
+<div class="palier-info" id="palier-info" data-paliers="{{ paliers|json_encode }}" hidden>
+<p class="palier-info-title">Caractéristiques du palier</p>
+<dl class="palier-info-grid">
 <div><dt>Site de production</dt><dd data-key="site"></dd></div>
 <div><dt>Quantité conditionnée</dt><dd data-key="quantite"></dd></div>
 <div><dt>Volume fabriqué</dt><dd data-key="volume"></dd></div>
@@ -39,18 +39,18 @@
 </dl>
 </div>
 <script>
-// Affiche les caractéristiques du pallier choisi (site, quantités, pertes) : elles se lisent sur le pallier, sans ressaisie.
+// Affiche les caractéristiques du palier choisi (site, quantités, pertes) : elles se lisent sur le palier, sans ressaisie.
 (function (box, select) {
     if (!box || !select) { return; }
-    const palliers = JSON.parse(box.dataset.palliers || '{}');
+    const paliers = JSON.parse(box.dataset.paliers || '{}');
     function show() {
-        const p = palliers[select.value];
+        const p = paliers[select.value];
         box.hidden = !p;
         if (p) { box.querySelectorAll('[data-key]').forEach(function (dd) { dd.textContent = p[dd.dataset.key]; }); }
     }
     select.addEventListener('change', show);
     show();
-})(document.getElementById('pallier-info'), document.getElementById('configuration_production_pallierProduction'));
+})(document.getElementById('palier-info'), document.getElementById('configuration_production_palierProduction'));
 </script>
 {% endif %}
 {% if kind == 'configurations' %}
@@ -58,7 +58,7 @@
 <script>
 combo(document.getElementById('configuration_production_produit'), {searchable: true, placeholder: 'Rechercher un produit (référence, désignation ou client)…', empty: 'Aucun produit trouvé.'});
 combo(document.getElementById('configuration_production_typeOf'), {searchable: true, hint: true, placeholder: 'Rechercher un type d’OF…', empty: 'Aucun type d’OF trouvé.'});
-combo(document.getElementById('configuration_production_pallierProduction'), {searchable: true, placeholder: 'Rechercher un pallier (site, quantité, unité)…', empty: 'Aucun pallier trouvé.'});
+combo(document.getElementById('configuration_production_palierProduction'), {searchable: true, placeholder: 'Rechercher un palier (site, quantité, unité)…', empty: 'Aucun palier trouvé.'});
 </script>
 {% endif %}
 {% if kind == 'products' and not item.id and copySources %}

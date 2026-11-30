@@ -137,12 +137,12 @@ button.page-button:disabled { cursor: default; }
 .nowrap { white-space: nowrap; }
 /* Liste des tarifs : en-têtes longs sur deux lignes, prochain tarif sur trois lignes (unitaire, global, date). */
 .price-list-table th.wrap { white-space: normal; line-height: 1.3; }
-/* Place reprise sur Pallier et Éléments du prix (passent sur 2 lignes) au profit de Client et Type d’OF. */
+/* Place reprise sur Palier et Éléments du prix (passent sur 2 lignes) au profit de Client et Type d’OF. */
 .price-list-table .client, .price-list-table .type-of { min-width: 110px; }
 /* Bouton « Voir » plus compact : colonne Actions plus étroite. */
 .price-list-table .button.small { gap: 6px; padding: 6px 10px; min-height: 34px; font-size: 13px; }
 .price-list-table .button.small .icon { width: 17px; height: 17px; }
-.price-list-table .pallier { width: 150px; min-width: 130px; }
+.price-list-table .palier { width: 150px; min-width: 130px; }
 .price-list-table .elements { width: 190px; min-width: 160px; }
 .next-price span { display: block; white-space: nowrap; }
 .next-price strong { font-weight: 600; }
@@ -150,11 +150,64 @@ button.page-button:disabled { cursor: default; }
 /* Export des tarifs : filtres toujours affichés, période et résumé. */
 .export-filters { gap: 10px; }
 .export-filters .filter-fields { gap: 10px; padding-top: 4px; }
-.export-period .button { min-height: 36px; }
 .export-filters .filter-fields label { min-width: 150px; font-size: 13px; margin-bottom: 0; }
 .export-filters .filter-fields select, .export-filters .filter-fields input { min-height: 36px; margin-top: 4px; padding: 6px 10px; font-size: 14px; }
 .export-filters .filter-fields select { max-width: 240px; }
+/* Filtres de l’export en listes avec recherche : largeur fixe, « Tous » lisible, flèche dégagée. */
+.export-filters #filter-fields > label { width: 190px; }
+.export-filters #filter-fields > label:has(select[name=palier]) { width: 290px; }
+.export-filters .combo-input { padding-right: 32px; background-position: right 11px center; }
+.export-filters .combo-input::placeholder { color: var(--ink); opacity: 1; }
+.export-filters .combo-item { padding: 7px 12px; font-size: 14px; font-weight: 400; }
 .export-period { flex-basis: 100%; }
+/* « Au (vide : sans fin) » sur une seule ligne, aligné avec « Du » ; choix des tarifs lisible en entier. */
+.export-period label .context { display: inline; margin: 0 0 0 4px; font-weight: 400; }
+.export-filters .export-period select[name=periode] { max-width: none; width: auto; }
+/* Statuts à exporter : cases sur une ligne, à la hauteur des listes. */
+.status-choice { border: 0; margin: 0; padding: 0; min-width: 0; }
+.status-choice legend { padding: 0; font-size: 13px; font-weight: 600; color: var(--ink); }
+.status-choice > div { display: flex; align-items: center; gap: 18px; min-height: 36px; margin-top: 4px; }
+.export-filters .status-choice label { display: flex; align-items: center; gap: 7px; min-width: 0; margin: 0; font-size: 14px; font-weight: 400; cursor: pointer; }
+.export-filters .status-choice input:not([type=date]) { flex: none; width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; }
+/* Dates : « Depuis » / « Période » (un seul choix), les dates à la suite sur la même ligne. */
+.period-choice > div { gap: 14px; }
+.export-filters .period-choice input[type=date] { width: 150px; min-height: 36px; margin: 0; padding: 6px 10px; font-size: 14px; }
+.period-choice span { font-size: 14px; }
+/* Choix des colonnes : sur sa propre ligne, sous les statuts (ne bouge pas quand les dates apparaissent). */
+.export-columns { flex-basis: 100%; }
+/* Statut des tarifs dans l’aperçu de l’export : en vigueur, à venir, historique bien distincts. */
+/* « Éléments du prix à inclure » : champ à côté de « Tarifs à exporter », ouvre un panneau à droite de l'écran ;
+   colonnes ajoutées : le tableau défile à droite. */
+.element-toggle { align-self: flex-end; gap: 8px; min-height: 36px; padding: 6px 12px; font-size: 14px; }
+.element-toggle .icon { width: 18px; height: 18px; }
+.element-toggle[aria-expanded="true"] { background: #e3f2f6; border-color: #8cc8d8; }
+.element-toggle:disabled { opacity: .5; cursor: default; }
+.export-filters { margin-bottom: 16px; }
+.export-table { table-layout: fixed; }
+.export-table th { white-space: normal; position: sticky; top: 0; z-index: 1; }
+.export-table td { overflow-wrap: anywhere; }
+/* Aperçu de l'export : hauteur ajustée à l'écran (script) pour garder les deux barres de défilement visibles ; glisser à la main. */
+.export-wrap { max-height: calc(100vh - 120px); overflow: auto; scrollbar-width: auto; scrollbar-color: #9fb3c8 #eef3f7; }
+.export-wrap.scrollable { cursor: grab; }
+.export-wrap.dragging { cursor: grabbing; user-select: none; }
+.column-panel { position: fixed; z-index: 40; top: 0; right: 0; bottom: 0; width: 400px; max-width: 100%; overflow-y: auto; padding: 22px 22px 30px; background: white; border-left: 1px solid var(--border); box-shadow: -14px 0 34px #10253a26; }
+.column-panel[hidden] { display: none; }
+.column-panel-head { display: flex; justify-content: space-between; align-items: center; }
+.column-panel-head h2 { margin: 0; font-size: 18px; }
+.column-panel-close { border: 0; background: none; font-size: 26px; line-height: 1; color: var(--muted); cursor: pointer; }
+.column-group { border: 0; padding: 0; margin: 18px 0 0; }
+.column-group legend { display: flex; justify-content: space-between; width: 100%; padding: 0 0 6px; font-weight: 700; font-size: 14px; border-bottom: 1px solid var(--border); }
+.column-group legend span { font-weight: 400; font-size: 12px; }
+.column-group legend button { border: 0; background: none; padding: 0; color: #0076ad; cursor: pointer; font-size: 12px; }
+.column-choice { display: flex; align-items: center; gap: 10px; margin: 0; padding: 7px 2px; font-weight: 400; font-size: 14px; cursor: pointer; }
+.column-choice.empty { color: var(--muted); }
+.column-choice .context { display: inline; margin: 0 0 0 -4px; font-size: 13px; font-style: italic; color: #8a97a6; }
+/* Cases toutes identiques (sans la largeur pleine des champs de saisie), libellés sur une ligne. */
+.column-choice { white-space: nowrap; }
+.column-choice input { flex: none; width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; }
+.export-status.current { color: #1e7b34; font-weight: 600; }
+.export-status.upcoming { color: #1f6fb2; }
+.export-status.past { color: #7f7f7f; font-style: italic; }
 .badge { display: inline-flex; align-items: center; gap: 9px; padding: 6px 16px; border-radius: 22px; font-size: 14px; font-weight: 600; }
 .badge:before { content: ""; width: 11px; height: 11px; background: currentColor; border-radius: 50%; }
 .active { background: #e2f6eb; color: #16854b; }
@@ -232,13 +285,13 @@ td.check-cell { width: 90px; text-align: center; }
 .combo-hint:empty { display: none; }
 .combo-item:hover, .combo-item.selected { background: #e3f2f6; color: #0e6175; }
 .combo-empty { padding: 12px 14px; color: var(--muted); }
-/* Fiche configuration : caractéristiques du pallier choisi, en lecture. */
-.pallier-info { margin-top: 24px; }
-.pallier-info-title { margin: 0 0 10px; font-weight: 600; color: var(--ink); }
-.pallier-info-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 16px 18px; border: 1px solid var(--border); border-radius: 8px; background: #f7fafc; }
-.pallier-info-grid dt { font-size: 13px; color: #5f6f81; margin-bottom: 4px; }
-.pallier-info-grid dd { margin: 0; font-weight: 600; color: var(--ink); }
-@media(max-width:700px) { .pallier-info-grid { grid-template-columns: 1fr 1fr; } }
+/* Fiche configuration : caractéristiques du palier choisi, en lecture. */
+.palier-info { margin-top: 24px; }
+.palier-info-title { margin: 0 0 10px; font-weight: 600; color: var(--ink); }
+.palier-info-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 16px 18px; border: 1px solid var(--border); border-radius: 8px; background: #f7fafc; }
+.palier-info-grid dt { font-size: 13px; color: #5f6f81; margin-bottom: 4px; }
+.palier-info-grid dd { margin: 0; font-weight: 600; color: var(--ink); }
+@media(max-width:700px) { .palier-info-grid { grid-template-columns: 1fr 1fr; } }
 /* Price list : ligne de total sous les éléments du prix, et saisie ligne par ligne. */
 tfoot .total-row td { background: #f5f8fa; font-weight: 700; color: var(--ink); border-top: 2px solid var(--border); border-bottom: 0; }
 /* La liste de recherche du type de vente dépasse du tableau des éléments : ne pas la couper. */

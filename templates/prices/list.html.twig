@@ -10,7 +10,7 @@
 <p>Price lists actuelles et futures, par configuration</p>
 </div>
 <div class="actions">
-{% if export_enabled %}<a class="button secondary" href="{{ path('prices_export') }}">{{ ui.icon('download') }}Exporter</a>{% endif %}
+{% if is_granted('ROLE_EXPORT') %}<a class="button secondary" href="{{ path('prices_export') }}">{{ ui.icon('download') }}Exporter</a>{% endif %}
 <a class="button" href="{{ path('prices_new') }}">{{ ui.icon('plus') }}Nouveau tarif</a>
 </div>
 </header>
@@ -47,7 +47,7 @@
 <th>Désignation</th>
 <th>Client</th>
 <th>Type d’OF</th>
-<th>Pallier de production</th>
+<th>Palier de production</th>
 <th>Éléments du prix</th>
 <th class="wrap">Prix de vente <br>unitaire</th>
 <th class="wrap">Prix de vente <br>global</th>
@@ -59,11 +59,11 @@
 <tbody>
 {% for config in items %}{% set sheet = sheets[config.id] %}{% set shown = sheet.current ?? sheet.next %}
 <tr>
-<td class="nowrap"><a class="primary-link" href="{{ path('prices_configuration', {id:config.id}) }}">{{ config.produit.reference }}</a></td>
+<td class="nowrap">{{ config.produit.reference }}</td>
 <td>{{ config.produit.designation }}</td>
 <td class="client">{{ config.produit.client }}</td>
 <td class="type-of">{{ config.typeOf }}</td>
-<td class="pallier">{{ config.pallierProduction }}</td>
+<td class="palier">{{ config.palierProduction }}</td>
 <td class="elements">{{ shown ? shown.prices|map(p => p.typeVenteProduit.libelle)|join(', ') : '—' }}</td>
 <td class="amount">{{ sheet.current and sheet.current.total is not null ? sheet.current.total|price_amount ~ ' €' : '—' }}</td>
 <td class="amount">{{ sheet.current and sheet.current.totalGlobal is not null ? sheet.current.totalGlobal|price_amount ~ ' €' : '—' }}</td>

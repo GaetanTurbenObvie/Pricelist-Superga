@@ -27,7 +27,7 @@ class EntraDiagnosticTest extends TestCase
     public function testTechnicalFailureIsLoggedAsErrorWithHint(\Throwable $exception, string $expectedHint): void
     {
         $logger = $this->logger();
-        (new EntraDiagnostic($logger, 'tenant', 'group'))->technicalFailure('étape', $exception);
+        (new EntraDiagnostic($logger, 'tenant', ['ROLE_TARIFS' => 'group']))->technicalFailure('étape', $exception);
         self::assertSame('error', $logger->records[0]['level']);
         self::assertStringContainsString($expectedHint, $logger->records[0]['context']['hint']);
     }
@@ -35,13 +35,13 @@ class EntraDiagnosticTest extends TestCase
     public function testRefusalReasonsDistinguishMisconfigurationFromNormalRefusal(): void
     {
         $logger = $this->logger();
-        $diagnostic = new EntraDiagnostic($logger, 'tenant', 'group');
+        $diagnostic = new EntraDiagnostic($logger, 'tenant', ['ROLE_TARIFS' => 'group']);
         $diagnostic->accessRefused((object) ['tid' => 'tenant', 'oid' => 'u']); // revendication groups absente
         $diagnostic->accessRefused((object) ['tid' => 'tenant', 'oid' => 'u', 'groups' => ['autre']]); // hors groupe
         $diagnostic->accessRefused((object) ['tid' => 'autre', 'oid' => 'u', 'groups' => ['group']]); // autre annuaire
         self::assertSame(['error', 'info', 'error'], array_column($logger->records, 'level'));
         self::assertStringContainsString('revendication « groups »', $logger->records[0]['context']['reason']);
-        self::assertStringContainsString('non membre du groupe', $logger->records[1]['context']['reason']);
+        self::assertStringContainsString('membre d’aucun groupe PriceList', $logger->records[1]['context']['reason']);
         self::assertStringContainsString('autre annuaire', $logger->records[2]['context']['reason']);
     }
 
